@@ -232,6 +232,8 @@
 	   positions, and clips what it paints to the frame's box. */
 	.skin-frame {
 		contain: paint;
+		/* The reader settings' text size; the skin's relative sizes scale with it. */
+		font-size: var(--reading-size);
 	}
 
 	.style-toggle {

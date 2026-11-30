@@ -5,6 +5,8 @@
 //
 // The boot script finds its mount point with `document.currentScript`, so it must stay a
 // classic script (not type="module") in the same place in the page.
+//
+// It also gives the reader settings' boot script (settingsBoot) its content-hashed name.
 
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -37,6 +39,35 @@ export function externalizeBoot(html, urlDir) {
 	const out = html.replace(whole, () => `<script src="${urlDir}/${name}"></script>`);
 	assertNoInline(out);
 	return { html: out, name, script };
+}
+
+/**
+ * The reader settings' boot script (src/lib/settings/settings-boot.js): app.html loads it as
+ * `<script src="/settings-boot.js">`, and the build puts it beside the other immutable assets
+ * under a content hash, so it is cached like them and a new version gets a new name.
+ */
+export const settingsBoot = {
+	source: new URL('../src/lib/settings/settings-boot.js', import.meta.url),
+	tag: '<script src="/settings-boot.js"></script>'
+};
+
+/**
+ * Points the page's `tag` (a script it loads) at `${urlDir}/<stem>.<hash>.js`, the script's
+ * content-hashed file.
+ * @param {string} html the built page
+ * @param {string} tag the script element exactly as app.html writes it
+ * @param {string} stem the file's name before the hash
+ * @param {string} script the script's contents
+ * @param {string} urlDir the URL directory the script is served from (no trailing slash)
+ * @returns {{ html: string, name: string }} the new page and the script's file name
+ */
+export function hashScript(html, tag, stem, script, urlDir) {
+	if (html.split(tag).length !== 2) {
+		throw new Error(`externalize-boot: expected the page to have ${tag} once`);
+	}
+	const hash = createHash('sha256').update(script).digest('hex').slice(0, 16);
+	const name = `${stem}.${hash}.js`;
+	return { html: html.replace(tag, () => `<script src="${urlDir}/${name}"></script>`), name };
 }
 
 /**
@@ -76,10 +107,16 @@ export function withExternalBoot(inner, out) {
 			await inner.adapt(builder);
 			const { appDir, paths } = builder.config;
 			const page = path.join(out.pages, out.fallback);
-			const result = externalizeBoot(readFileSync(page, 'utf8'), `${paths.base}/${appDir}/immutable`);
-			writeFileSync(path.join(out.pages, appDir, 'immutable', result.name), result.script);
-			writeFileSync(page, result.html);
+			const urlDir = `${paths.base}/${appDir}/immutable`;
+			const dir = path.join(out.pages, appDir, 'immutable');
+			const result = externalizeBoot(readFileSync(page, 'utf8'), urlDir);
+			writeFileSync(path.join(dir, result.name), result.script);
 			builder.log.minor(`Moved the boot script to ${appDir}/immutable/${result.name}`);
+			const settings = readFileSync(settingsBoot.source, 'utf8');
+			const hashed = hashScript(result.html, settingsBoot.tag, 'settings-boot', settings, urlDir);
+			writeFileSync(path.join(dir, hashed.name), settings);
+			writeFileSync(page, hashed.html);
+			builder.log.minor(`Put the settings boot script at ${appDir}/immutable/${hashed.name}`);
 		}
 	};
 }
