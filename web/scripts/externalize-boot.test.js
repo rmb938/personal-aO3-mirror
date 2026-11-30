@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 
-import { assertNoInline, externalizeBoot } from './externalize-boot.js';
+import { assertNoInline, externalizeBoot, hashScript, settingsBoot } from './externalize-boot.js';
 
 /** @param {string} body */
 const page = (body) =>
@@ -78,5 +80,26 @@ describe('assertNoInline', () => {
 		expect(() => {
 			assertNoInline(page(body));
 		}).toThrow(want);
+	});
+});
+
+describe('hashScript', () => {
+	const tag = '<script src="/s.js"></script>';
+
+	it('points the tag at the content-hashed file', () => {
+		const got = hashScript(page(tag), tag, 's', 'a()', '/_app/immutable');
+		expect(got.name).toMatch(/^s\.[0-9a-f]{16}\.js$/);
+		expect(got.html).toBe(page(`<script src="/_app/immutable/${got.name}"></script>`));
+		expect(hashScript(page(tag), tag, 's', 'b()', '/x').name).not.toBe(got.name);
+	});
+
+	it('fails unless the page has the tag exactly once', () => {
+		expect(() => hashScript(page(''), tag, 's', 'a()', '/x')).toThrow(/once/);
+		expect(() => hashScript(page(tag + tag), tag, 's', 'a()', '/x')).toThrow(/once/);
+	});
+
+	it("finds app.html's tag for the settings boot script", () => {
+		const app = readFileSync(new URL('../src/app.html', import.meta.url), 'utf8');
+		expect(app.split(settingsBoot.tag)).toHaveLength(2);
 	});
 });

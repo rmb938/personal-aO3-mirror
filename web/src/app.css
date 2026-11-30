@@ -1,31 +1,68 @@
 /* Global styles and the theme variables (docs/part4-ui.md, "Styling"). Components style
    themselves with scoped <style> blocks; only page-wide rules belong here. */
 
+/*
+	Colours are light-dark() pairs, so one color-scheme picks them all: the system's by default,
+	or the reader settings' theme (data-theme on <html>, src/lib/settings/settings.ts). The
+	browser's own parts (form controls, scrollbars) follow it too.
+*/
 :root {
-	--color-text: #1f1f1f;
-	--color-background: #ffffff;
-	--color-muted: #5f5f5f;
-	--color-accent: #900;
+	color-scheme: light dark;
+	--color-text: light-dark(#1f1f1f, #e6e6e6);
+	--color-background: light-dark(#ffffff, #161616);
+	--color-muted: light-dark(#5f5f5f, #a8a8a8);
+	--color-accent: light-dark(#900, #f07070);
 	/* Behind relationship tags in blurbs, as AO3's li.relationships a. */
-	--color-highlight: #eee;
+	--color-highlight: light-dark(#eee, #333);
 	--space-1: 0.25rem;
 	--space-2: 0.5rem;
 	--space-3: 1rem;
 	--space-4: 2rem;
 	--font-body: system-ui, sans-serif;
 	--font-reading: Georgia, 'Times New Roman', serif;
-	--reading-size: 1.125rem;
+	/* A work's text size and the measure of reading pages, from the reader settings. */
+	--reading-size: 1rem;
 	--reading-width: 40rem;
 }
 
-@media (prefers-color-scheme: dark) {
-	:root {
-		--color-text: #e6e6e6;
-		--color-background: #161616;
-		--color-muted: #a8a8a8;
-		--color-accent: #f07070;
-		--color-highlight: #333;
-	}
+:root[data-theme='light'] {
+	color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+	color-scheme: dark;
+}
+
+:root[data-text-size='85'] {
+	--reading-size: 0.85rem;
+}
+
+:root[data-text-size='115'] {
+	--reading-size: 1.15rem;
+}
+
+:root[data-text-size='130'] {
+	--reading-size: 1.3rem;
+}
+
+:root[data-text-size='150'] {
+	--reading-size: 1.5rem;
+}
+
+:root[data-text-size='175'] {
+	--reading-size: 1.75rem;
+}
+
+:root[data-reading-width='narrow'] {
+	--reading-width: 32rem;
+}
+
+:root[data-reading-width='wide'] {
+	--reading-width: 52rem;
+}
+
+:root[data-reading-width='full'] {
+	--reading-width: none;
 }
 
 *,

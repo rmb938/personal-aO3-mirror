@@ -13,6 +13,7 @@
 	import { onSessionLost } from '#lib/api/http.ts';
 	import { describeFailure, unreachable } from '#lib/auth/messages.ts';
 	import { loginHref } from '#lib/auth/next.ts';
+	import ReaderSettings from '#lib/settings/ReaderSettings.svelte';
 
 	let { children }: { children: Snippet } = $props();
 
@@ -87,6 +88,7 @@
 		<span class="account">
 			<span>Signed in as <strong>{status.account.username}</strong></span>
 			<a href={resolve('/(app)/account')}>Account</a>
+			<ReaderSettings />
 			<button type="button" onclick={signOut} disabled={loggingOut}>Log out</button>
 		</span>
 	</header>

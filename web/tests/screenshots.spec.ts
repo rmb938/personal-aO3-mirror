@@ -78,6 +78,11 @@ test('login and account pages', async ({ page, server }) => {
 	await expect(page.getByRole('button', { name: "Show Creator's Style" })).toBeVisible();
 	await shoot(page, 'work-style-hidden');
 	await page.getByRole('button', { name: "Show Creator's Style" }).click();
+	// The reader settings panel, open over the chapter.
+	await page.getByRole('button', { name: 'Settings' }).click();
+	await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+	await shoot(page, 'work-settings');
+	await page.getByRole('button', { name: 'Close' }).click();
 
 	// The entire work: every chapter, and the work's end notes after them.
 	await page.getByRole('link', { name: 'Entire Work' }).click();

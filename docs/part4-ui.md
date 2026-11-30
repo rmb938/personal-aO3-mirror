@@ -177,7 +177,8 @@ clean checkout works and serves "UI not built" (and `serve` logs a warning).
   (`e2eseed.Accounts`, stage 6a) are one per group of tests, since a test that changes an
   account (password, recovery codes, sessions, backoff, last TOTP step) would disturb any other
   test using it: `e2e_reader` (login), `e2e_sessions`, `e2e_password` and `e2e_recovery` (the
-  account page), `e2e_screenshots` (the screenshots below), and `e2e_reset_both`,
+  account page), `e2e_works` and `e2e_settings` (stages 8 and 9a), `e2e_screenshots` (the
+  screenshots below), and `e2e_reset_both`,
   `e2e_reset_password`, `e2e_reset_totp` and `e2e_reset_shots` (stage 6b, one per reset link). Each has its own random TOTP secret and recovery codes, printed in the JSON
   line under `accounts`, keyed by the part after `e2e_`. Under `links` are the invite and reset
   links as paths (stage 6b): `signup` and `signup_shots`, and a reset link per `reset_*` key
@@ -527,10 +528,39 @@ Stages 1–2 are Go only; 3 onwards add the UI. Each stage keeps `make check` gr
     loses its image and fixed overlay, doesn't reach `body`, the escape is clipped by the
     frame (checked to fail without `contain: paint`), and nothing is logged; the one-shot has
     no toggle. Screenshot `work-style-hidden`.
-- [ ] **9. Reader settings.** Dark mode, font size, reading width, remembered position (per
-  device, IDs and numbers only). Decide then how a work skin meets dark mode: skins assume
-  AO3's white page (dark text with no background, shapes masked in white), so perhaps a light
-  background inside the skin frame while a skin is shown (raised by 8c, 2026-11-27).
+- **9. Reader settings**, split in two PRs (agreed with the user 2026-11-30). Per device,
+  IDs, numbers and choices only.
+  - [x] **9a. Theme, text size, reading width.** Decided with the user: a System / Light /
+    Dark theme (System by default), a "Settings" popover in the signed-in header, and a work
+    skin shown unchanged in dark mode (skins assume AO3's white page, so some may read poorly
+    on dark; "Hide Creator's Style" is the way out). As built: `#lib/settings/settings.ts`
+    holds the three settings as short tokens (theme; text size 85–175 %; width narrow 32rem,
+    medium 40rem, wide 52rem, full), parses localStorage's `ao3mirror.settings` (anything
+    unknown is its default) and stores exactly those three keys. They are set on `<html>` as
+    `data-theme`, `data-text-size` and `data-reading-width`, which `app.css` styles: its
+    colours became `light-dark()` pairs, so `color-scheme` (the system's, or the theme's)
+    picks them all, form controls included. `#lib/settings/settings-boot.js`, a classic script
+    in `app.html`'s head (a file, since the CSP allows no inline script), copies the stored
+    tokens there before anything paints; it takes any short lowercase token and leaves deciding
+    which are real to the app (a Vitest runs it in `node:vm` against `applySettings`). It isn't
+    in Kit's `static/` (copied unhashed, so it would be revalidated on every load): the build
+    wrapper (`scripts/externalize-boot.js`, `hashScript`) writes it to
+    `_app/immutable/settings-boot.<hash>.js` and points `app.html`'s
+    `<script src="/settings-boot.js">` at it, so it is cached a year like every other asset.
+    (`vite dev` doesn't run the wrapper, so there the script 404s and the settings apply once
+    the app starts.) The panel's "Reset to defaults" puts all three back.
+    `state.svelte.ts` keeps them as shared `$state`; the root layout's `syncSettings` applies
+    and stores each change and takes other tabs' (the `storage` event). `ReaderSettings.svelte`
+    is the panel (a native `popover`, anchored under its button). The text size is the
+    `.skin-frame`'s font size, so the work text and a skin's relative sizes scale while the
+    navigation and metadata keep the UI's; the width is `--reading-width` (the work page and
+    the home page). Playwright (`tests/settings.spec.ts`, seeded account `settings`): the theme
+    over a light and a dark system, stored as the three keys only and on `<html>` when
+    `<body>` first appears after a reload; the text size's steps, ends and reload; each width;
+    a change in one tab reaching another; the reset; the boot script served hashed and
+    immutable. Screenshot `work-settings`.
+  - [ ] **9b. Remembered position.** Per work: the chapter position and scroll fraction (IDs
+    and numbers only), and a way back to it (to be designed with the user).
 - [ ] **10a. EPUB of a work.** Built in the browser (EPUB 3, JSZip) from the revealed work and
   chapters, sanitized the same way, images included, skin left out.
 - [ ] **10b. EPUB of a series.** The mirrored works in order, one EPUB, with a note on missing
