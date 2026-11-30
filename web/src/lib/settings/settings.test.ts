@@ -1,7 +1,9 @@
-import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
 import { describe, expect, it } from 'vitest';
+
+// The boot script's source as a string, inlined by Vite (it is served as is, never bundled).
+import bootSource from './settings-boot.js?raw';
 
 import {
 	applySettings,
@@ -58,8 +60,7 @@ function fakeRoot(): HTMLElement {
 /** Runs settings-boot.js with `raw` stored, and returns the <html> it set. */
 function boot(raw: string | null): HTMLElement {
 	const root = fakeRoot();
-	const source = readFileSync(new URL('settings-boot.js', import.meta.url), 'utf8');
-	runInNewContext(source, {
+	runInNewContext(bootSource, {
 		document: { documentElement: root },
 		localStorage: { getItem: (key: string) => (key === storageKey ? raw : null) }
 	});
