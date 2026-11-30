@@ -559,8 +559,64 @@ Stages 1–2 are Go only; 3 onwards add the UI. Each stage keeps `make check` gr
     `<body>` first appears after a reload; the text size's steps, ends and reload; each width;
     a change in one tab reaching another; the reset; the boot script served hashed and
     immutable. Screenshot `work-settings`.
-  - [ ] **9b. Remembered position.** Per work: the chapter position and scroll fraction (IDs
-    and numbers only), and a way back to it (to be designed with the user).
+  - [x] **9b. Remembered position.** Per work: the chapter position and scroll fraction (IDs
+    and numbers only), and a way back to it. Decided with the user (2026-11-30): saving is
+    manual only, so skimming a work to see how long it is never moves the saved place. A
+    floating "Save my place" button (bottom-right, while a work's text is shown) saves the
+    chapter at the top of the screen, the block of its text there and how far into it (so it
+    stays on the same paragraph when the width or text size changes; asked 2026-11-30), and
+    the view (chapter by chapter, or entire work).
+    The way back is offered, never jumped to: the work's opening views (its first chapter, the
+    entire work, a one-shot) show a banner, "Your saved place: Chapter 5, about 40% through",
+    with Continue reading and Forget my place, and the home page's blurb of a work with a
+    saved place gets a Continue link and a Forget button. The Settings popover gets "Forget all
+    saved places". Finishing a work is nothing special: the place stays where it was saved.
+    Kept in localStorage (`ao3mirror.places`: work ID → view, position, chapter fraction,
+    anchor, saved time), the 500 most recently saved, and synced across the device's tabs. As
+    built: the anchor (`#lib/place/anchor.ts`) is a path of child indices from the chapter's
+    text (`div.userstuff`) down to the block at the top of the screen, going into wrapper
+    blocks (some works wrap their whole text in one div) but not inline elements, up to 8
+    deep, and the fraction of that block's span, which runs to the next block's top so a line
+    in the margin between paragraphs comes back exactly. The work's HTML is the same at any
+    width or size, so the path names the same paragraph; a fraction of the whole chapter drifts
+    instead (images, rules and short paragraphs don't reflow in step with the text). The
+    chapter fraction stays as the fallback, for a top of screen in the chapter's heading or
+    notes, or a path the text no longer has (mirrored again with changes). Indices only, never
+    content. `#lib/place/places.ts` parses (anything malformed is left out; a malformed anchor
+    alone is dropped), caps and serializes the places (exactly the known fields) and holds the
+    arithmetic (`placeAt`, `scrollDelta`), unit-tested; `anchor.browser.test.ts` checks
+    anchors against real layout (the same paragraph after a width change, wrappers, inline and
+    boxless children, the gap between paragraphs, paths that no longer resolve).
+    `state.svelte.ts` keeps them as shared state, each change a read-modify-write
+    of storage so another tab's change isn't lost, and the root layout's `syncPlaces` takes
+    other tabs' (the `storage` event). `WorkReader` measures each loaded chapter's element
+    (`#chapter-N`, or a one-shot's `#chapters`, so nothing of ours goes inside `#workskin`). A
+    Continue link (`#lib/place/links.ts`) is the place's view with `?resume=1`; the reader, once
+    the text is in, waits for the chapter images (at most 3 s, so a late image can't move the
+    text) and a frame (after the router's own scroll), scrolls there, and takes the param out
+    with a shallow replace, so a reload stays where the reader has got to. Each Continue asks
+    once (`afterNavigate`, plus the URL the reader mounted at, since arriving from another page
+    it mounts after the work loads) and an effect answers once the text is in. Not part of
+    loading, since a Continue to the view already shown loads nothing, and not read from
+    `page.url`, which a shallow replace leaves holding the param, so a second Continue there
+    changed nothing and didn't scroll (found by the user; the one-shot test continues twice).
+    `#lib/place/PlaceOffer.svelte` is the banner; `WorkBlurb` has the home page's link and
+    Forget; Settings has "Forget all saved places", which asks first. Playwright
+    (`tests/places.spec.ts`, seeded account `places`): saving stores numbers only and Continue
+    from the blurb and the banner lands at the same fraction, the same paragraph after Narrow
+    and a larger text size (chapter 1, whose images and list make the chapter fraction land
+    40% off; checked to fail without the anchor), a later chapter offers nothing,
+    the param is gone after a reload; scrolling without saving stores nothing; the entire
+    work's place continues in the entire work; a one-shot; forgetting from the banner, the
+    blurb and Settings (with its Keep them); another tab's blurb updating. Screenshots
+    `work-place-saved`, `work-place-offer` and `home-place`.
+  - [ ] **9c. Currently reading.** (Asked by the user 2026-11-30, as a follow-up to 9b.) A page
+    listing the works this device has a saved place for, most recently saved first, each as a
+    blurb with its Continue link and Forget, linked from the header. To be designed with the
+    user when it starts. Open question: how to fetch blurbs for a list of up to 500 work IDs.
+    `listWorks` has no ID filter; `QUERY` may take one, or the API gains a batch read (one
+    request, not one `getWork` per place). Saved places whose work has left the mirror need a
+    way out (shown as missing, with Forget).
 - [ ] **10a. EPUB of a work.** Built in the browser (EPUB 3, JSZip) from the revealed work and
   chapters, sanitized the same way, images included, skin left out.
 - [ ] **10b. EPUB of a series.** The mirrored works in order, one EPUB, with a note on missing

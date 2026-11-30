@@ -32,6 +32,7 @@ export type AccountKey =
 	| 'recovery'
 	| 'works'
 	| 'settings'
+	| 'places'
 	| 'screenshots'
 	| 'reset_both'
 	| 'reset_password'

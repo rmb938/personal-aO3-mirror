@@ -69,6 +69,7 @@ var Accounts = []string{
 	"recovery",    // replacing the recovery codes
 	"works",       // reading works (web/tests/work.spec.ts)
 	"settings",    // the reader settings (web/tests/settings.spec.ts)
+	"places",      // saved reading places (web/tests/places.spec.ts)
 	"screenshots", // the UI screenshots for pull requests (web/tests/screenshots.spec.ts)
 	// Each reset test resets its own account (web/tests/reset.spec.ts), through the reset link
 	// of the same key (resets).

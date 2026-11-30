@@ -89,6 +89,25 @@ test('login and account pages', async ({ page, server }) => {
 	await expect(page.getByRole('region', { name: 'End Notes', exact: true })).toBeVisible();
 	await shoot(page, 'work-entire');
 
+	// A saved place: "Save my place" partway into chapter 2, then the first chapter's offer and
+	// the home page's Continue link.
+	await page.locator('#chapter-2').evaluate((el) => {
+		window.scrollBy(0, el.getBoundingClientRect().top + el.clientHeight / 3);
+	});
+	await page.getByRole('button', { name: 'Save my place' }).click();
+	await expect(page.getByRole('status')).toHaveText('Place saved');
+	await shoot(page, 'work-place-saved', page.locator('.save-place'));
+	await page.getByRole('link', { name: 'Chapter by Chapter' }).click();
+	// The entire work offers the place too: wait for chapter 1 to replace it.
+	await expect(page).toHaveURL(/\/chapters\/1$/);
+	await expect(page.locator('#chapter-1 div.userstuff')).toBeVisible();
+	const placeOffer = page.getByRole('region', { name: 'Your saved place' });
+	await expect(placeOffer).toBeVisible();
+	await shoot(page, 'work-place-offer', placeOffer);
+	await page.getByRole('link', { name: 'ao3mirror' }).click();
+	await expect(page.getByRole('link', { name: 'Continue reading' })).toBeVisible();
+	await shoot(page, 'home-place');
+
 	// Account page.
 	await page.getByRole('link', { name: 'Account' }).click();
 	await expect(page.getByRole('region', { name: "Where you're signed in" }).getByRole('listitem')).toHaveCount(1);
