@@ -128,6 +128,8 @@
 	.work {
 		max-width: var(--reading-width);
 		margin: 0 auto;
+		/* Room under the bottom navigation for the floating "Save my place" button. */
+		padding-bottom: var(--space-4);
 	}
 
 	.muted {

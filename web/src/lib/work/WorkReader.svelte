@@ -5,14 +5,18 @@
 	last one the work's end notes. The work comes from the layout; this loads the chapter bodies.
 -->
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 
 	import { type Chapter as ChapterData, getChapter, getWorkChapters } from '#lib/api/api.gen.ts';
 	import { problemSlug } from '#lib/api/problem.ts';
 	import { describeFailure, unreachable } from '#lib/auth/messages.ts';
+	import { anchorAt, blockSpan, resolveAnchor } from '#lib/place/anchor.ts';
+	import PlaceOffer from '#lib/place/PlaceOffer.svelte';
+	import { type ChapterBox, placeAt, resumeParam, scrollDelta } from '#lib/place/places.ts';
+	import { savePlace, saved } from '#lib/place/state.svelte.ts';
 	import { skinScopeClass } from '#lib/sanitize/skin.ts';
 
 	import Byline from './Byline.svelte';
@@ -108,12 +112,126 @@
 			}
 			return;
 		}
-		// The router scrolled to the URL's fragment before the text was in; now it is there.
+		// The router scrolled to the URL's fragment before the text was in; now it is there. (A
+		// Continue link's ?resume scrolls instead, below.)
 		await tick();
-		if (mine === loads && page.url.hash.length > 1) {
+		if (mine === loads && page.url.hash.length > 1 && !page.url.searchParams.has(resumeParam)) {
 			document.getElementById(decodeURIComponent(page.url.hash.slice(1)))?.scrollIntoView();
 		}
 	}
+
+	/** The element holding the chapter at `p`: its section, or a one-shot's #chapters. */
+	function chapterElement(p: number): HTMLElement | null {
+		return document.getElementById(chaptered ? `chapter-${String(p)}` : 'chapters');
+	}
+
+	/** A chapter element's text (Chapter.svelte's `div.userstuff`), without its heading or notes. */
+	function chapterText(chapter: HTMLElement): Element | null {
+		return chapter.querySelector(':scope > div.userstuff');
+	}
+
+	/** Waits for the images in #chapters (at most `ms`), so none moves the text once scrolled. */
+	async function imagesSettled(ms: number): Promise<void> {
+		const images = [...(document.getElementById('chapters')?.querySelectorAll('img') ?? [])];
+		const loaded = Promise.allSettled(images.map((img) => (img.complete ? Promise.resolve() : img.decode())));
+		await Promise.race([loaded, new Promise((done) => setTimeout(done, ms))]);
+	}
+
+	/**
+	 * A Continue link (?resume): scrolls to the work's saved place if it is in this view, then
+	 * takes the param out of the URL, so a reload stays where the reader has got to. `current`
+	 * says whether the text it waited on is still the one shown.
+	 */
+	async function resume(workId: number, v: ReadingView, current: () => boolean): Promise<void> {
+		const at = saved.places.get(workId);
+		if (at?.view === v.kind && (v.kind === 'full' || at.position === v.position)) {
+			await imagesSettled(3000);
+			// After the router's own scroll (to the top) for the navigation that brought ?resume.
+			await new Promise(requestAnimationFrame);
+			const el = current() ? chapterElement(at.position) : null;
+			if (el !== null) {
+				// The anchored block, which the same text has at any width or size; else the
+				// fraction of the whole chapter.
+				const body = chapterText(el);
+				const block = at.anchor === undefined || body === null ? undefined : resolveAnchor(body, at.anchor.path);
+				window.scrollBy(
+					0,
+					block === undefined || at.anchor === undefined
+						? scrollDelta(el.getBoundingClientRect(), at.fraction)
+						: scrollDelta(blockSpan(block), at.anchor.fraction)
+				);
+			}
+		}
+		if (!current()) {
+			return;
+		}
+		const url = new URL(page.url.href);
+		url.searchParams.delete(resumeParam);
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- this page's own URL, less the param
+		await goto(url, { replace: true, shallow: true, state: page.state });
+	}
+
+	// Each navigation to a ?resume URL asks once to scroll to the saved place, once the text is
+	// in. Counted from afterNavigate, not read from page.url: a Continue link to the view already
+	// shown loads nothing, and after resume's shallow replace page.url still has the param (a
+	// shallow navigation updates only page.shallow), so a second Continue changes nothing there.
+	// The URL it mounted at counts too: arriving from another page, the work layout loads the
+	// work first, so this mounts after that navigation's afterNavigate has run. (Asked twice
+	// before the text is in, it still resumes once.)
+	let resumeAsked = $state(page.url.searchParams.has(resumeParam) ? 1 : 0);
+	let resumeDone = 0;
+	afterNavigate((nav) => {
+		if (nav.to?.url.searchParams.has(resumeParam) === true) {
+			resumeAsked++;
+		}
+	});
+	$effect(() => {
+		if (resumeAsked === resumeDone || text.kind !== 'ready') {
+			return;
+		}
+		resumeDone = resumeAsked;
+		const shown = text;
+		const v: ReadingView = kind === 'full' ? { kind } : { kind, position };
+		untrack(() => void resume(work.id, v, () => text === shown));
+	});
+
+	/** The loaded chapters' boxes, in order. */
+	function chapterBoxes(chapters: readonly ChapterData[]): ChapterBox[] {
+		return chapters.flatMap((c) => {
+			const box = chapterElement(c.position)?.getBoundingClientRect();
+			return box === undefined ? [] : [{ position: c.position, top: box.top, height: box.height }];
+		});
+	}
+
+	let savedNote = $state(false);
+	let savedNoteTimer: ReturnType<typeof setTimeout> | undefined;
+	$effect(() => () => {
+		clearTimeout(savedNoteTimer);
+	});
+
+	/**
+	 * "Save my place": the chapter at the top of the screen, how far through it, and the block
+	 * of its text there (anchor.ts), which stays put when the width or text size changes.
+	 */
+	function saveHere(): void {
+		if (text.kind !== 'ready') {
+			return;
+		}
+		const at = placeAt(chapterBoxes(text.chapters), 0);
+		if (at === undefined) {
+			return;
+		}
+		const chapter = chapterElement(at.position);
+		const body = chapter === null ? null : chapterText(chapter);
+		const anchor = body === null ? undefined : anchorAt(body, 0);
+		savePlace(work.id, { view: view.kind, ...at, ...(anchor === undefined ? {} : { anchor }), savedAt: Date.now() });
+		savedNote = true;
+		clearTimeout(savedNoteTimer);
+		savedNoteTimer = setTimeout(() => (savedNote = false), 2500);
+	}
+
+	/** The work's opening views (the entire work, its first chapter) offer its saved place. */
+	const offerPlace = $derived(view.kind === 'full' || place?.first === true);
 
 	// Primitives, so a new view object for the same chapter (a fragment link) loads nothing.
 	const kind = $derived(view.kind);
@@ -124,6 +242,10 @@
 		void load(work.id, v, work.chapters.length > 0, work.chapters[0]?.position ?? 1);
 	});
 </script>
+
+{#if offerPlace}
+	<PlaceOffer workId={work.id} {chaptered} />
+{/if}
 
 {#if ctx.skin.kind === 'sheet'}
 	<!-- AO3's "Hide Creator's Style", in the work's navigation; here, for this work while it is open. -->
@@ -227,7 +349,35 @@
 	<ChapterNav workId={work.id} chapters={work.chapters} {view} {place} at="bottom" />
 {/if}
 
+{#if text.kind === 'ready' && text.chapters.length > 0}
+	<!-- Saving is manual only, so skimming a work never moves its saved place. -->
+	<div class="save-place">
+		<span class="saved-note" role="status">{savedNote ? 'Place saved' : ''}</span>
+		<button type="button" onclick={saveHere}>Save my place</button>
+	</div>
+{/if}
+
 <style>
+	/* Floating at the bottom-right, so it is at hand mid-chapter; outside the skin's frame. */
+	.save-place {
+		position: fixed;
+		inset: auto var(--space-3) var(--space-3) auto;
+		display: flex;
+		gap: var(--space-2);
+		align-items: center;
+	}
+
+	.save-place button {
+		box-shadow: 0 var(--space-1) var(--space-2) rgb(0 0 0 / 25%);
+	}
+
+	.saved-note:not(:empty) {
+		padding: var(--space-1) var(--space-2);
+		border-radius: var(--space-1);
+		color: var(--color-text);
+		background: var(--color-highlight);
+	}
+
 	/* Paint containment also makes the frame the containing block of anything the skin
 	   positions, and clips what it paints to the frame's box. */
 	.skin-frame {

@@ -8,13 +8,17 @@
 	import { resolve } from '$app/paths';
 
 	import type { WorkBlurb } from '#lib/api/api.gen.ts';
+	import { continueHref, describePlace } from '#lib/place/links.ts';
+	import { forgetPlace, saved } from '#lib/place/state.svelte.ts';
 
 	import Byline from './Byline.svelte';
+	import { isChaptered } from './chapters.ts';
 	import { blurbTags, chapterCount } from './meta.ts';
 	import WorkHtml from './WorkHtml.svelte';
 
 	let { work }: { work: WorkBlurb } = $props();
 
+	const at = $derived(saved.places.get(work.id));
 	const fandoms = $derived(work.tags.filter((t) => t.type === 'Fandom'));
 	const tags = $derived(blurbTags(work.tags));
 	const count = new Intl.NumberFormat();
@@ -25,6 +29,19 @@
 		<a href={resolve('/(app)/works/[id=id]', { id: work.id })}>{work.title}</a>
 	</h2>
 	<p class="byline">by <Byline creators={work.creators} anonymous={work.anonymous} /></p>
+	{#if at !== undefined}
+		<p class="place">
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- continueHref resolves -->
+			<a href={continueHref(work.id, at)}>Continue reading</a>
+			<span class="where">({describePlace(at, isChaptered(work.chapters_posted, work.chapters_expected))})</span>
+			<button
+				type="button"
+				onclick={() => {
+					forgetPlace(work.id);
+				}}>Forget</button
+			>
+		</p>
+	{/if}
 	{#if fandoms.length > 0}
 		<ul class="fandoms" aria-label="Fandoms">
 			{#each fandoms as t (t.id)}
@@ -65,6 +82,22 @@
 
 	.byline {
 		margin: 0;
+	}
+
+	.place {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-1) var(--space-2);
+		align-items: baseline;
+		margin: var(--space-1) 0 0;
+	}
+
+	.where {
+		color: var(--color-muted);
+	}
+
+	.place button {
+		font-size: 0.875rem;
 	}
 
 	.fandoms {

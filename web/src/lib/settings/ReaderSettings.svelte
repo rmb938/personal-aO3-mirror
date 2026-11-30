@@ -3,8 +3,14 @@
 	opens it as a popover, and every change applies at once and is kept on this device.
 -->
 <script lang="ts">
+	import { forgetAllPlaces, saved } from '#lib/place/state.svelte.ts';
+
 	import { defaults, type ReadingWidth, readingWidths, stepTextSize, type Theme, themes } from './settings.ts';
 	import { settings } from './state.svelte.ts';
+
+	const placeCount = $derived(saved.places.size);
+	// Forgetting every place can't be undone, so it asks first.
+	let confirmForget = $state(false);
 
 	const themeLabels: Record<Theme, string> = { system: 'System', light: 'Light', dark: 'Dark' };
 	const widthLabels: Record<ReadingWidth, string> = {
@@ -73,6 +79,32 @@
 			{/each}
 		</select>
 	</label>
+
+	<fieldset>
+		<legend>Saved places</legend>
+		{#if confirmForget && placeCount > 0}
+			<p class="confirm">
+				Forget {placeCount === 1 ? 'your saved place' : `all ${String(placeCount)} saved places`}?
+			</p>
+			<div class="options">
+				<button
+					type="button"
+					onclick={() => {
+						forgetAllPlaces();
+						confirmForget = false;
+					}}>Forget all</button
+				>
+				<button type="button" onclick={() => (confirmForget = false)}>Keep them</button>
+			</div>
+		{:else}
+			<p class="confirm">
+				{placeCount === 0 ? 'No works have a saved place.' : placeCount === 1 ? '1 work has a saved place.' : `${String(placeCount)} works have a saved place.`}
+			</p>
+			<button type="button" disabled={placeCount === 0} onclick={() => (confirmForget = true)}>
+				Forget all saved places
+			</button>
+		{/if}
+	</fieldset>
 
 	<p class="actions">
 		<button type="button" disabled={isDefault} onclick={() => Object.assign(settings, defaults)}>
@@ -146,7 +178,13 @@
 		text-align: center;
 	}
 
+	.confirm {
+		margin: 0 0 var(--space-1);
+		font-size: 0.875rem;
+	}
+
 	.width {
+		margin-bottom: var(--space-3);
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-1);
