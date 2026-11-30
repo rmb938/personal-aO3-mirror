@@ -194,13 +194,17 @@ test('a one-shot saves and continues without chapters', async ({ page, server })
 	await page.goto(`/works/${String(oneShot)}`);
 	const text = page.locator('#chapters');
 	await expect(text.locator('div.userstuff')).toBeVisible();
-	expect(await scrollInto(text, 0.3)).toBeGreaterThan(0);
+	// The one-shot is short, so the page may not scroll as far as asked (it depends on the
+	// fonts): the place is wherever the top of the screen ended up.
+	expect(await scrollInto(text, 0.2)).toBeGreaterThan(0);
+	const at = await fractionAtTop(text);
+	expect(at).toBeGreaterThan(0.05);
 	await page.getByRole('button', { name: 'Save my place' }).click();
 	expect(await storedPlaces(page)).toMatchObject({
-		[String(oneShot)]: { view: 'full', position: 1, fraction: expect.closeTo(0.3, 2) }
+		[String(oneShot)]: { view: 'full', position: 1, fraction: expect.closeTo(at, 2) }
 	});
 	// The one-shot's page is its opening view: the offer appears there at once.
-	await expect(offer(page)).toContainText('Your saved place: about 30% through.');
+	await expect(offer(page)).toContainText(`Your saved place: about ${String(Math.round(at * 100))}% through.`);
 
 	// Continue on the page already shown changes only the query, and still scrolls.
 	await page.evaluate(() => {
@@ -208,14 +212,14 @@ test('a one-shot saves and continues without chapters', async ({ page, server })
 	});
 	await offer(page).getByRole('link', { name: 'Continue reading' }).click();
 	await expect(page).toHaveURL(`/works/${String(oneShot)}?view_full_work=true`);
-	await expect.poll(() => fractionAtTop(text)).toBeCloseTo(0.3, 2);
+	await expect.poll(() => fractionAtTop(text)).toBeCloseTo(at, 2);
 
 	// Back up to the top and Continue again: it scrolls again.
 	await page.evaluate(() => {
 		window.scrollTo(0, 0);
 	});
 	await offer(page).getByRole('link', { name: 'Continue reading' }).click();
-	await expect.poll(() => fractionAtTop(text)).toBeCloseTo(0.3, 2);
+	await expect.poll(() => fractionAtTop(text)).toBeCloseTo(at, 2);
 	expect(seen).toEqual([]);
 });
 
