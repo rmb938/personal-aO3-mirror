@@ -108,6 +108,10 @@ func TestFindWorks(t *testing.T) {
 		{"combined", model.WorkFilter{Complete: no, Statuses: []model.WorkStatus{model.StatusOK},
 			Words: model.IntRange{Min: n(1000)}, Sort: model.WorkSortWords, Direction: model.SortAsc}, []int64{2, 3}},
 		{"none match", model.WorkFilter{Language: "Fixture Language"}, nil},
+		{"ids", model.WorkFilter{IDs: []int64{4, 1, 3}}, []int64{3, 1, 4}},
+		{"ids sorted", model.WorkFilter{IDs: []int64{4, 1, 3}, Sort: model.WorkSortKudos}, []int64{1, 3, 4}},
+		{"ids: unknown left out", model.WorkFilter{IDs: []int64{2, 99}}, []int64{2}},
+		{"ids and filter", model.WorkFilter{IDs: []int64{1, 2, 3}, Complete: no}, []int64{3, 2}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := tc.f
@@ -251,6 +255,7 @@ func TestFindWorksRejectsBadFilters(t *testing.T) {
 		"too many":               {Statuses: append(model.WorkStatuses(), model.StatusOK), Limit: 1},
 		"too many tags":          {Tags: make([]int64, model.MaxWorkFilterTags+1), Limit: 1},
 		"too many excluded tags": {ExcludeTags: make([]int64, model.MaxWorkFilterTags+1), Limit: 1},
+		"too many ids":           {IDs: make([]int64, model.MaxWorkFilterIDs+1), Limit: 1},
 	} {
 		_, err := s.FindWorks(ctx, f)
 		require.Error(t, err, name)
@@ -284,6 +289,21 @@ func TestWorksTagFilterPlans(t *testing.T) {
 			require.Contains(t, plan, want, plan)
 		}
 		require.NotContains(t, plan, "AUTOMATIC", plan)
+	}
+}
+
+// TestWorksIDFilterPlans checks that an ID list reads its works by primary key, whatever the
+// sort, rather than walking the sort index over every work.
+func TestWorksIDFilterPlans(t *testing.T) {
+	s, _, _ := openTest(t)
+	for _, sort := range model.WorkSorts() {
+		f := model.WorkFilter{IDs: []int64{1, 2, 3}, Sort: sort}
+		where, args, err := workWhere(f)
+		require.NoError(t, err)
+		order, err := workOrder(f)
+		require.NoError(t, err)
+		plan := explain(t, s, `SELECT id FROM works`+where+order+` LIMIT 1 OFFSET 1`, args...)
+		require.Contains(t, plan, "INTEGER PRIMARY KEY", "%s: %s", sort, plan)
 	}
 }
 

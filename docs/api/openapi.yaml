@@ -369,6 +369,19 @@ paths:
         creator sorts follow AO3's sort keys; in hashed mode the order still says a little about
         the hidden text.
       parameters:
+        - name: ids
+          in: query
+          description: >-
+            Only these works, as comma-separated ids (`ids=3,1,2`): 1 to 100, distinct. Ids not
+            in the mirror are left out, so a page may hold fewer; the sort still applies.
+          style: form
+          explode: false
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 100
+            uniqueItems: true
+            items: { $ref: "#/components/schemas/ID" }
         - name: sort
           in: query
           description: "`best_match` needs a search query, which only `QUERY` takes: 422 here."

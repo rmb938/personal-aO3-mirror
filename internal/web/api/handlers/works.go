@@ -13,8 +13,8 @@ import (
 	"github.com/rmb938/personal-aO3-mirror/internal/web/api/runtime"
 )
 
-// ListWorks is GET /api/v1/works (sort, direction, page, per_page): one page of every stored
-// work, by default most recently revised first.
+// ListWorks is GET /api/v1/works (ids, sort, direction, page, per_page): one page of every
+// stored work, or of those listed in ids, by default most recently revised first.
 func (a *Handlers) ListWorks(r *http.Request) (any, error) {
 	return a.listWorks(r, nil)
 }
@@ -29,16 +29,20 @@ func (a *Handlers) QueryWorks(r *http.Request) (any, error) {
 // tag, a creator), as controllers.ListTagWorks; it fails with the resource's not-found error.
 type worksScope func(ctx context.Context, id int64, f model.WorkFilter) ([]controllers.WorkBlurb, int, error)
 
-// listWorks serves a GET works list: every stored work, or with a scope those within the
-// path's {id}.
+// listWorks serves a GET works list: every stored work (or those in the ids param), or with a
+// scope those within the path's {id}.
 func (a *Handlers) listWorks(r *http.Request, scope worksScope) (any, error) {
-	q, err := runtime.ParseParams(r, string(dto.ParamSort), string(dto.ParamDirection),
-		string(dto.ParamPage), string(dto.ParamPerPage))
+	allowed := []string{string(dto.ParamSort), string(dto.ParamDirection), string(dto.ParamPage), string(dto.ParamPerPage)}
+	if scope == nil {
+		allowed = append(allowed, string(dto.ParamIDs))
+	}
+	q, err := runtime.ParseParams(r, allowed...)
 	if err != nil {
 		return nil, err
 	}
 	scopeID := pathScopeID(q, scope)
 	f := model.WorkFilter{
+		IDs:       q.IDList(dto.ParamIDs),
 		Sort:      model.WorkSort(q.Enum(string(dto.ParamSort), dto.WorkSort(""), runtime.DetailWorkSort)),
 		Direction: model.SortDirection(q.Enum(string(dto.ParamDirection), dto.SortDirection(""), runtime.DetailDirection)),
 	}

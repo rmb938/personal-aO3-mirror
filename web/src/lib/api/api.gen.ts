@@ -2006,6 +2006,12 @@ export type ListJobsParams = {
 };
 
 export type ListWorksParams = {
+  /**
+   * Only these works, as comma-separated ids (`ids=3,1,2`): 1 to 100, distinct. Ids not in the mirror are left out, so a page may hold fewer; the sort still applies.
+   * @minItems 1
+   * @maxItems 100
+   */
+  ids?: Id[];
   /** `best_match` needs a search query, which only `QUERY` takes: 422 here. */
   sort?: WorkSort;
   /** Omitted, ascending for `title` and `creator` and descending for the rest. */

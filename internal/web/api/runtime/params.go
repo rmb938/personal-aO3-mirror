@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -36,6 +37,8 @@ const (
 	// DefaultPerPage and MaxPerPage bound list page sizes.
 	DefaultPerPage = 20
 	MaxPerPage     = 100
+	// MaxIDList caps an ID list query parameter (IDList): one full page.
+	MaxIDList = MaxPerPage
 	// MaxOffset is AO3's own cap on (page-1)*per_page.
 	MaxOffset = 100000
 )
@@ -142,6 +145,30 @@ func (p *Params) Enum(name string, e interface{ EnumValues() []string }, d probl
 		return ""
 	}
 	return s
+}
+
+// IDList returns parameter name as 1 to MaxIDList distinct IDs (1..MaxID) separated by commas,
+// in the order given, or nil when it is absent. Anything else records DetailIDList.
+func (p *Params) IDList(name dto.ParamName) []int64 {
+	s, ok := p.vals[string(name)]
+	if !ok {
+		return nil
+	}
+	parts := strings.Split(s, ",")
+	if len(parts) > MaxIDList {
+		p.Param(string(name), DetailIDList)
+		return nil
+	}
+	ids := make([]int64, len(parts))
+	for i, part := range parts {
+		v, ok := ParseInt(part, MaxID)
+		if !ok || slices.Contains(ids[:i], v) {
+			p.Param(string(name), DetailIDList)
+			return nil
+		}
+		ids[i] = v
+	}
+	return ids
 }
 
 // PathID returns the route's ID path parameter name (1..MaxID).

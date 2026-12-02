@@ -24,8 +24,10 @@ var (
 	DetailUnknownParam = problem.NewDetail("this route does not take this parameter")
 	DetailDuplicate    = problem.NewDetail("must be given at most once")
 	DetailID           = problem.NewDetail("must be an integer from 1 to " + itoa(MaxID))
-	DetailPosition     = problem.NewDetail("must be an integer from 1 to " + itoa(MaxPosition))
-	DetailTagName      = problem.NewDetail("must be a tag name in AO3's /tags/ path form, of 1 to " + itoa(MaxTagNameRunes) +
+	DetailIDList       = problem.NewDetail("must be 1 to " + itoa(MaxIDList) + " distinct integers from 1 to " + itoa(MaxID) +
+		", separated by commas")
+	DetailPosition = problem.NewDetail("must be an integer from 1 to " + itoa(MaxPosition))
+	DetailTagName  = problem.NewDetail("must be a tag name in AO3's /tags/ path form, of 1 to " + itoa(MaxTagNameRunes) +
 		" characters, with no control characters")
 	DetailSHA256      = problem.NewDetail("must be a SHA-256 in hex: 64 characters, 0-9 and a-f")
 	DetailPerPage     = problem.NewDetail("must be an integer from 1 to " + itoa(MaxPerPage))

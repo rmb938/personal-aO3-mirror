@@ -128,6 +128,40 @@ func TestParamGetters(t *testing.T) {
 		[]problem.Detail{e.Errors[0].Detail, e.Errors[1].Detail, e.Errors[2].Detail})
 }
 
+func TestIDList(t *testing.T) {
+	ids := func(n int) string {
+		s := make([]string, n)
+		for i := range s {
+			s[i] = itoa(int64(i + 1))
+		}
+		return strings.Join(s, ",")
+	}
+	for raw, want := range map[string][]int64{
+		"":                         nil, // absent
+		"ids=7":                    {7},
+		"ids=3,1,2":                {3, 1, 2}, // the order given
+		"ids=1%2C9007199254740991": {1, MaxID},
+	} {
+		p, err := testParams(t, raw, nil, "ids")
+		require.NoError(t, err)
+		assert.Equal(t, want, p.IDList(dto.ParamIDs), raw)
+		require.NoError(t, p.Err(), raw)
+	}
+	p, err := testParams(t, "ids="+ids(MaxIDList), nil, "ids")
+	require.NoError(t, err)
+	assert.Len(t, p.IDList(dto.ParamIDs), MaxIDList)
+	require.NoError(t, p.Err())
+
+	for _, raw := range []string{"ids=", "ids=,", "ids=1,", "ids=,1", "ids=1,,2", "ids=0", "ids=-1", "ids=+1",
+		"ids=1,1", "ids=2,1,2", "ids=1.5", "ids=1%202", "ids=x", "ids=9007199254740992", "ids=" + ids(MaxIDList+1)} {
+		p, err := testParams(t, raw, nil, "ids")
+		require.NoError(t, err)
+		assert.Nil(t, p.IDList(dto.ParamIDs), raw)
+		requireAPIError(t, p.Err(), dto.TypeValidation, "ids")
+		assert.Equal(t, DetailIDList, asAPIError(t, p.Err()).Errors[0].Detail, raw)
+	}
+}
+
 func TestPage(t *testing.T) {
 	cases := []struct {
 		raw        string

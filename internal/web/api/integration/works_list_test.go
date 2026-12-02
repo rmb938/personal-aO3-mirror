@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/rmb938/personal-aO3-mirror/internal/model"
 	"github.com/rmb938/personal-aO3-mirror/internal/store"
 	"github.com/rmb938/personal-aO3-mirror/internal/web/api/dto"
 	"github.com/rmb938/personal-aO3-mirror/internal/web/api/request"
@@ -88,6 +89,28 @@ func TestListWorks(t *testing.T) {
 		assert.Equal(t, 2, l.Total, "total counts every page: %s", target)
 	}
 
+	// An id list: only those works, still sorted; unknown ids are left out of items and total.
+	require.LessOrEqual(t, runtime.MaxIDList, model.MaxWorkFilterIDs)
+	require.Equal(t, []int64{7, 9}, []int64{seedWork, seedFetchedWork}, "the targets below spell the ids out")
+	for _, tc := range []struct {
+		target string
+		want   []int64
+		total  int // the listed works in the mirror
+	}{
+		{"/api/v1/works?ids=7", []int64{seedWork}, 1},
+		{"/api/v1/works?ids=7,9", []int64{seedFetchedWork, seedWork}, 2}, // sorted, not in the given order
+		{"/api/v1/works?ids=9%2C7&direction=asc", []int64{seedWork, seedFetchedWork}, 2},
+		{"/api/v1/works?ids=7,999999&sort=words", []int64{seedWork}, 1},
+		{"/api/v1/works?ids=999999", []int64{}, 0},
+		{"/api/v1/works?ids=7,9&page=2&per_page=1", []int64{seedWork}, 2},
+	} {
+		l := getJSON[dto.List[dto.WorkBlurb]](t, h, tc.target)
+		assert.Equal(t, tc.want, workIDs(t, l), tc.target)
+		assert.Equal(t, tc.total, l.Total, tc.target)
+	}
+	// The scoped lists don't take ids.
+	testutil.RequireParamProblem(t, testutil.Get(t, h, "/api/v1/tags/3/works?ids=9"), dto.ParamIDs, "tag works")
+
 	for target, field := range map[string]dto.ParamName{
 		"/api/v1/works?sort=bogus":              dto.ParamSort,
 		"/api/v1/works?sort=":                   dto.ParamSort,
@@ -98,6 +121,9 @@ func TestListWorks(t *testing.T) {
 		"/api/v1/works?page=100002&per_page=1":  dto.ParamPage,
 		"/api/v1/works?sort=words&sort=hits":    dto.ParamSort,
 		"/api/v1/works?direction=asc&state=new": dto.ParamState,
+		"/api/v1/works?ids=7,7":                 dto.ParamIDs,
+		"/api/v1/works?ids=":                    dto.ParamIDs,
+		"/api/v1/works?ids=7&ids=9":             dto.ParamIDs, // one list, not repeats
 	} {
 		testutil.RequireParamProblem(t, testutil.Get(t, h, target), field, target)
 	}
