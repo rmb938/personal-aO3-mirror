@@ -720,7 +720,39 @@ Stages 1–2 are Go only; 3 onwards add the UI. Each stage keeps `make check` gr
   one-shot, the chapter-at-a-time fallback, and a failure with Try again. Screenshot
   `work-epub-saved`.
 - [ ] **10b. EPUB of a series.** The mirrored works in order, one EPUB, with a note on missing
-  parts.
+  parts. Decided with the user (2026-12-02): every part the mirror lacks is listed in the
+  series preface **and** has a short page of its own in reading order, so the gap shows where
+  it is. The button goes on the work page, beside each "Part N of <series>" in the metadata
+  box (no series page until Part 4b, where it moves to). Two PRs:
+  - [x] **10b-a. Reusable work pages (refactor).** `build.ts` builds a work's pages (preface,
+    chapters, afterword) as a section under a file-name prefix, with a table of contents that
+    nests, and the images shared by SHA-256. A work's EPUB uses no prefix and one level, so its
+    files and the 10a tests stay the same.
+    As built: `workPages` (with a `WorkPages` prefix), `TocEntry` (nav.xhtml nests `ol`s,
+    toc.ncx nests `navPoint`s numbered in reading order, `dtb:depth` from the tree), `BookMeta`
+    (what the package document says), `ImageUse` (the images, a sanitizer per work, the ones
+    used) and `bookFiles`/`zipBook` for the assembly. Checked byte for byte: a work's files
+    and zip were the same before and after, for three fixture books.
+  - [ ] **10b-b. The series book.** `downloadSeriesEpub`: `getSeries`, then every page of
+    `listSeriesWorks` (100 a page), then `getWork` for each listed work and its chapters as
+    10a fetches them, then the images of every work once. The parts in order: a mirrored work
+    (fetched, with chapters) at its part number, and a placeholder for each of the series'
+    `missing_positions` (part numbers no fetched work has) and for a fetched work without
+    text; unknown part numbers last, as `listSeriesWorks` orders them. A placeholder links to
+    the work on AO3 when a listed blurb has that part number, else to the series. The book:
+    a series preface (after AO3's series page: "Posted originally on the Archive of Our Own
+    at <series URL>", title, creators, Begun/Updated, Words, Works, Complete, Description,
+    Notes, then the parts with the missing ones marked), then each work's 10a pages under
+    `wN-` (`w1001-preface.xhtml`, `w1001-chapter-3.xhtml`, …) or a placeholder page
+    `part-N.xhtml`. The contents nest each work's pages under its title (`nav.xhtml` and
+    `toc.ncx`, depth 2). Metadata: the series URL as identifier and source, the series title
+    and creators (sorted, as AO3's `Download#authors`), "Fanworks" then each work's tags once,
+    the series' updated date, its description as plain text; no `calibre:series`. Saved as
+    the series title (`epubFilename`, else `series-<id>`). The button shows when the series
+    has a mirrored work (`works_mirrored` > 0), with the same progress, outcome and Try again
+    as 10a (the progress names the work: "Fetching part 3's chapters…"). Tests: build tests
+    for the series book; Playwright on the seeded series 2001 (parts 1 and 3 mirrored, 2 and
+    4 placeholders).
 - [ ] **11. Release workflow.** GoReleaser on tags: UI build, cross-compiled binaries,
   checksums, GitHub release.
 

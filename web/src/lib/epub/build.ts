@@ -224,7 +224,28 @@ interface BookPage {
 	content: string;
 }
 
-const afterwordName = 'afterword.xhtml';
+/** An entry in the table of contents: a page, and the entries nested under it. */
+interface TocEntry {
+	title: string;
+	href: string;
+	children: readonly TocEntry[];
+}
+
+/** A table of contents listing each page, in order, with nothing nested. */
+function flatToc(pages: readonly BookPage[]): TocEntry[] {
+	return pages.map((pg) => ({ title: pg.title, href: pg.name, children: [] }));
+}
+
+/** A work's pages: its preface, chapters and afterword, each file name after `prefix`. */
+interface WorkPages {
+	prefix: string;
+	work: Work;
+	chapters: readonly Chapter[];
+}
+
+function afterwordName(prefix: string): string {
+	return `${prefix}afterword.xhtml`;
+}
 
 /**
  * The tag types AO3's download lists (Tag::VISIBLE), each with its name (the type's NAME,
@@ -248,8 +269,7 @@ function byline(work: Work): string {
 }
 
 /** AO3's _download_preface: where it was posted, the tags and stats, title, byline, summary, notes. */
-function prefacePage(book: Book, sanitize: Sanitize): BookPage {
-	const { work } = book;
+function prefacePage({ prefix, work }: WorkPages, sanitize: Sanitize): BookPage {
 	const p = new Page(work.title, sanitize);
 	const url = ao3WorkUrl(work.id);
 
@@ -313,12 +333,12 @@ function prefacePage(book: Book, sanitize: Sanitize): BookPage {
 					: [
 							p.el('p', {}, 'Notes'),
 							work.notes_html !== undefined && p.userstuff('blockquote', work.notes_html),
-							hasEndNotes && p.endNoteLink('work', `${afterwordName}#endnotes`, work.notes_html !== undefined)
+							hasEndNotes && p.endNoteLink('work', `${afterwordName(prefix)}#endnotes`, work.notes_html !== undefined)
 						])
 			)
 		)
 	);
-	return { name: 'preface.xhtml', title: 'Preface', content: p.file() };
+	return { name: `${prefix}preface.xhtml`, title: 'Preface', content: p.file() };
 }
 
 /**
@@ -326,8 +346,8 @@ function prefacePage(book: Book, sanitize: Sanitize): BookPage {
  * _download_chapter (heading, summary, notes, text, end notes), or a one-shot's hidden title
  * heading and text.
  */
-function chapterPage(book: Book, c: Chapter, chaptered: boolean, sanitize: Sanitize): BookPage {
-	const title = chaptered ? chapterHeading(c) : book.work.title;
+function chapterPage({ prefix, work }: WorkPages, c: Chapter, chaptered: boolean, sanitize: Sanitize): BookPage {
+	const title = chaptered ? chapterHeading(c) : work.title;
 	const p = new Page(title, sanitize);
 	const endNotesId = `endnotes${String(c.position)}`;
 	// AO3 shows a one-shot's text alone; its chapter's end notes are kept here all the same.
@@ -359,12 +379,11 @@ function chapterPage(book: Book, c: Chapter, chaptered: boolean, sanitize: Sanit
 		);
 	}
 	p.add(chapters);
-	return { name: `chapter-${String(c.position)}.xhtml`, title, content: p.file() };
+	return { name: `${prefix}chapter-${String(c.position)}.xhtml`, title, content: p.file() };
 }
 
 /** AO3's _download_afterword: the work's end notes, and the invitation to comment on AO3. */
-function afterwordPage(book: Book, sanitize: Sanitize): BookPage {
-	const { work } = book;
+function afterwordPage({ prefix, work }: WorkPages, sanitize: Sanitize): BookPage {
 	const p = new Page('Afterword', sanitize);
 	p.add(
 		p.el(
@@ -382,24 +401,51 @@ function afterwordPage(book: Book, sanitize: Sanitize): BookPage {
 			)
 		)
 	);
-	return { name: afterwordName, title: 'Afterword', content: p.file() };
+	return { name: afterwordName(prefix), title: 'Afterword', content: p.file() };
 }
 
-/** The EPUB 3 table of contents: every page, in reading order. */
-function navPage(pages: readonly BookPage[], sanitize: Sanitize): string {
-	const p = new Page('Contents', sanitize);
+/**
+ * A work's pages, as AO3's download splits it: the preface, each chapter and the afterword. AO3
+ * shows chapter headings for a chaptered work or more than one chapter (show.html.erb).
+ */
+function workPages(w: WorkPages, sanitize: Sanitize): BookPage[] {
+	const chaptered = isChaptered(w.work.chapters_posted, w.work.chapters_expected) || w.chapters.length > 1;
+	return [
+		prefacePage(w, sanitize),
+		...w.chapters.map((c) => chapterPage(w, c, chaptered, sanitize)),
+		afterwordPage(w, sanitize)
+	];
+}
+
+/** The EPUB 3 table of contents, in reading order, nested as `toc` is. */
+function navPage(toc: readonly TocEntry[]): string {
+	// The contents have no work HTML to sanitize.
+	const p = new Page('Contents', () => document.createDocumentFragment());
+	const list = (entries: readonly TocEntry[]): Element =>
+		p.el(
+			'ol',
+			{},
+			...entries.map((e) =>
+				p.el('li', {}, p.el('a', { href: e.href }, e.title), e.children.length > 0 && list(e.children))
+			)
+		);
 	const nav = p.el('nav', { id: 'toc' }, p.el('h1', {}, 'Contents'));
 	nav.setAttributeNS(ns.epub, 'epub:type', 'toc');
-	nav.append(p.el('ol', {}, ...pages.map((pg) => p.el('li', {}, p.el('a', { href: pg.name }, pg.title)))));
+	nav.append(list(toc));
 	p.add(nav);
 	return p.file();
+}
+
+/** How many levels `toc` nests. */
+function tocDepth(toc: readonly TocEntry[]): number {
+	return toc.reduce((depth, e) => Math.max(depth, 1 + tocDepth(e.children)), 0);
 }
 
 /**
  * The EPUB 2 table of contents (toc.ncx), which Calibre writes too: older and simpler e-readers
  * jump between chapters with it rather than nav.xhtml.
  */
-function ncxFile(book: Book, pages: readonly BookPage[]): string {
+function ncxFile(meta: BookMeta, toc: readonly TocEntry[]): string {
 	const doc = document.implementation.createDocument(ns.ncx, 'ncx', null);
 	const el = (tag: string, attrs: Record<string, string> = {}, ...children: (Node | string)[]): Element => {
 		const e = doc.createElementNS(ns.ncx, tag);
@@ -410,32 +456,50 @@ function ncxFile(book: Book, pages: readonly BookPage[]): string {
 		return e;
 	};
 	const text = (s: string) => el('text', {}, s);
+	// Numbered in reading order, an entry before those nested under it.
+	let order = 0;
+	const navPoints = (entries: readonly TocEntry[]): Element[] =>
+		entries.map((e) => {
+			order++;
+			return el(
+				'navPoint',
+				{ id: `nav-${String(order)}`, playOrder: String(order) },
+				el('navLabel', {}, text(e.title)),
+				el('content', { src: e.href }),
+				...navPoints(e.children)
+			);
+		});
 	const root = doc.documentElement;
 	root.setAttribute('version', '2005-1');
 	root.append(
 		el(
 			'head',
 			{},
-			el('meta', { name: 'dtb:uid', content: ao3WorkUrl(book.work.id) }),
-			el('meta', { name: 'dtb:depth', content: '1' }),
+			el('meta', { name: 'dtb:uid', content: meta.identifier }),
+			el('meta', { name: 'dtb:depth', content: String(tocDepth(toc)) }),
 			el('meta', { name: 'dtb:totalPageCount', content: '0' }),
 			el('meta', { name: 'dtb:maxPageNumber', content: '0' })
 		),
-		el('docTitle', {}, text(book.work.title)),
-		el(
-			'navMap',
-			{},
-			...pages.map((pg, i) =>
-				el(
-					'navPoint',
-					{ id: `nav-${String(i + 1)}`, playOrder: String(i + 1) },
-					el('navLabel', {}, text(pg.title)),
-					el('content', { src: pg.name })
-				)
-			)
-		)
+		el('docTitle', {}, text(meta.title)),
+		el('navMap', {}, ...navPoints(toc))
 	);
 	return xmlFile(doc);
+}
+
+/** What the package document says about the book. */
+interface BookMeta {
+	/** The AO3 address: the identifier and the source. */
+	identifier: string;
+	title: string;
+	/** The creators as one name. */
+	creator: string;
+	/** After "Fanworks". */
+	subjects: readonly string[];
+	date: string | undefined;
+	/** Plain text; left out when empty. */
+	description: string;
+	series: { title: string; position: number } | undefined;
+	made: Date;
 }
 
 /**
@@ -443,8 +507,13 @@ function ncxFile(book: Book, pages: readonly BookPage[]): string {
  * name, "Fanworks" and the tags, the revised date, the publisher, the first series), its files,
  * and their reading order.
  */
-function packageDocument(book: Book, pages: readonly BookPage[], images: readonly string[], summary: string): string {
-	const { work } = book;
+function packageDocument(
+	meta: BookMeta,
+	pages: readonly BookPage[],
+	images: ReadonlyMap<string, BookImage>,
+	/** The images the pages use, by SHA-256, in the order first used. */
+	used: ReadonlySet<string>
+): string {
 	const doc = document.implementation.createDocument(ns.opf, 'package', null);
 	const pkg = doc.documentElement;
 	pkg.setAttribute('version', '3.0');
@@ -461,40 +530,32 @@ function packageDocument(book: Book, pages: readonly BookPage[], images: readonl
 		return e;
 	};
 
-	// AO3's Download#authors: the pseuds' bylines, sorted, as one name.
-	const authors = work.anonymous
-		? 'Anonymous'
-		: work.creators
-				.map(creatorName)
-				.toSorted((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()))
-				.join(', ') || 'Anonymous';
-	const date = work.revised_on ?? work.published_on;
 	const metadata = el('metadata');
 	metadata.append(
-		el('dc:identifier', { id: 'book-id' }, ao3WorkUrl(work.id)),
-		el('dc:title', {}, work.title),
+		el('dc:identifier', { id: 'book-id' }, meta.identifier),
+		el('dc:title', {}, meta.title),
 		el('dc:language', {}, language),
-		el('dc:creator', {}, authors),
+		el('dc:creator', {}, meta.creator),
 		el('dc:publisher', {}, archiveName),
 		el('dc:subject', {}, 'Fanworks'),
-		...work.tags.map((t) => el('dc:subject', {}, t.name)),
-		el('dc:source', {}, ao3WorkUrl(work.id)),
-		el('meta', { property: 'dcterms:modified' }, book.made.toISOString().replace(/\.\d+Z$/, 'Z'))
+		...meta.subjects.map((s) => el('dc:subject', {}, s)),
+		el('dc:source', {}, meta.identifier),
+		el('meta', { property: 'dcterms:modified' }, meta.made.toISOString().replace(/\.\d+Z$/, 'Z'))
 	);
-	if (summary !== '') {
-		metadata.append(el('dc:description', {}, summary));
+	if (meta.description !== '') {
+		metadata.append(el('dc:description', {}, meta.description));
 	}
-	if (date !== undefined) {
-		metadata.append(el('dc:date', {}, date));
+	if (meta.date !== undefined) {
+		metadata.append(el('dc:date', {}, meta.date));
 	}
-	// The first series, as ebook-convert's --series: Calibre's own meta, and EPUB 3's collection.
-	const series = work.series.find((s) => s.position !== undefined);
-	if (series?.position !== undefined) {
-		const position = String(series.position);
+	// As ebook-convert's --series: Calibre's own meta, and EPUB 3's collection.
+	if (meta.series !== undefined) {
+		const { title } = meta.series;
+		const position = String(meta.series.position);
 		metadata.append(
-			el('meta', { name: 'calibre:series', content: series.title }),
+			el('meta', { name: 'calibre:series', content: title }),
 			el('meta', { name: 'calibre:series_index', content: position }),
-			el('meta', { property: 'belongs-to-collection', id: 'series' }, series.title),
+			el('meta', { property: 'belongs-to-collection', id: 'series' }, title),
 			el('meta', { refines: '#series', property: 'collection-type' }, 'series'),
 			el('meta', { refines: '#series', property: 'group-position' }, position)
 		);
@@ -506,8 +567,8 @@ function packageDocument(book: Book, pages: readonly BookPage[], images: readonl
 		el('item', { id: 'ncx', href: 'toc.ncx', 'media-type': 'application/x-dtbncx+xml' }),
 		el('item', { id: 'style', href: 'style.css', 'media-type': 'text/css' }),
 		...pages.map((pg, i) => el('item', { id: `page-${String(i + 1)}`, href: pg.name, 'media-type': 'application/xhtml+xml' })),
-		...images.map((sha) => {
-			const img = book.images.get(sha);
+		...[...used].map((sha) => {
+			const img = images.get(sha);
 			if (img === undefined) {
 				throw new Error('an image the pages use is not in the book');
 			}
@@ -527,50 +588,53 @@ function imagePath(sha: string, img: BookImage): string {
 	return `images/${sha}.${img.raster.ext}`;
 }
 
-/** The work's summary as plain text, for the e-reader's library (`dc:description`). */
-function plainSummary(html: string | undefined, sanitize: Sanitize): string {
+/** HTML as plain text, for the e-reader's library (`dc:description`). */
+function plainText(html: string | undefined, sanitize: Sanitize): string {
 	return html === undefined ? '' : sanitize(html).textContent.replace(/\s+/g, ' ').trim();
 }
 
+/** The book's images, and the ones its pages use, which are the only ones that go in. */
+class ImageUse {
+	readonly used = new Set<string>();
+
+	constructor(readonly images: ReadonlyMap<string, BookImage>) {}
+
+	/** The sanitizer for a work's HTML, with the work's images pointing into the book. */
+	sanitizer(work: Work): Sanitize {
+		const urls = imageMap(work.images);
+		return (dirty) =>
+			sanitizeFragment(dirty, urls, (sha) => {
+				const img = this.images.get(sha);
+				if (img === undefined) {
+					return undefined;
+				}
+				this.used.add(sha);
+				return imagePath(sha, img);
+			});
+	}
+}
+
 /** The book's files, by path in the zip, in the order they go in. */
-export function epubFiles(book: Book): Map<string, string | Uint8Array> {
-	const { work } = book;
-	const urls = imageMap(work.images);
-	// The images the pages use, in the order first used: only those go in the book.
-	const used = new Set<string>();
-	const sanitize: Sanitize = (dirty) =>
-		sanitizeFragment(dirty, urls, (sha) => {
-			const img = book.images.get(sha);
-			if (img === undefined) {
-				return undefined;
-			}
-			used.add(sha);
-			return imagePath(sha, img);
-		});
-
-	// AO3 shows chapter headings for a chaptered work or more than one chapter (show.html.erb).
-	const chaptered = isChaptered(work.chapters_posted, work.chapters_expected) || book.chapters.length > 1;
-	const pages = [
-		prefacePage(book, sanitize),
-		...book.chapters.map((c) => chapterPage(book, c, chaptered, sanitize)),
-		afterwordPage(book, sanitize)
-	];
-	const summary = plainSummary(work.summary_html, sanitize);
-
+function bookFiles(
+	meta: BookMeta,
+	pages: readonly BookPage[],
+	toc: readonly TocEntry[],
+	images: ImageUse
+): Map<string, string | Uint8Array> {
 	const files = new Map<string, string | Uint8Array>([
 		// First and stored, as OCF requires, so a reader can tell the file's type from its start.
 		['mimetype', 'application/epub+zip'],
 		['META-INF/container.xml', containerXml],
-		['OEBPS/content.opf', packageDocument(book, pages, [...used], summary)],
-		['OEBPS/nav.xhtml', navPage(pages, sanitize)],
-		['OEBPS/toc.ncx', ncxFile(book, pages)],
+		['OEBPS/content.opf', packageDocument(meta, pages, images.images, images.used)],
+		['OEBPS/nav.xhtml', navPage(toc)],
+		['OEBPS/toc.ncx', ncxFile(meta, toc)],
 		['OEBPS/style.css', stylesheet]
 	]);
 	for (const pg of pages) {
 		files.set(`OEBPS/${pg.name}`, pg.content);
 	}
-	for (const sha of used) {
-		const img = book.images.get(sha);
+	for (const sha of images.used) {
+		const img = images.images.get(sha);
 		if (img !== undefined) {
 			files.set(`OEBPS/${imagePath(sha, img)}`, img.bytes);
 		}
@@ -578,13 +642,49 @@ export function epubFiles(book: Book): Map<string, string | Uint8Array> {
 	return files;
 }
 
-/** The work's EPUB, as the bytes of its zip. */
-export function buildEpub(book: Book): Uint8Array<ArrayBuffer> {
+/** AO3's Download#authors: the pseuds' bylines, sorted, as one name. */
+function authors(work: Work): string {
+	return work.anonymous
+		? 'Anonymous'
+		: work.creators
+				.map(creatorName)
+				.toSorted((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()))
+				.join(', ') || 'Anonymous';
+}
+
+/** The work's EPUB's files, by path in the zip, in the order they go in. */
+export function epubFiles(book: Book): Map<string, string | Uint8Array> {
+	const { work } = book;
+	const images = new ImageUse(book.images);
+	const sanitize = images.sanitizer(work);
+	const pages = workPages({ prefix: '', work, chapters: book.chapters }, sanitize);
+	// The first series with a part number, as AO3 passes ebook-convert.
+	const series = work.series.find((s) => s.position !== undefined);
+	const meta: BookMeta = {
+		identifier: ao3WorkUrl(work.id),
+		title: work.title,
+		creator: authors(work),
+		subjects: work.tags.map((t) => t.name),
+		date: work.revised_on ?? work.published_on,
+		description: plainText(work.summary_html, sanitize),
+		series: series?.position === undefined ? undefined : { title: series.title, position: series.position },
+		made: book.made
+	};
+	return bookFiles(meta, pages, flatToc(pages), images);
+}
+
+/** The files as the bytes of an EPUB's zip. */
+function zipBook(files: Map<string, string | Uint8Array>, made: Date): Uint8Array<ArrayBuffer> {
 	const zip: Zippable = {};
-	for (const [path, data] of epubFiles(book)) {
+	for (const [path, data] of files) {
 		const bytes = typeof data === 'string' ? strToU8(data) : data;
 		// The mimetype and the images (already compressed) are stored; the text is deflated.
 		zip[path] = [bytes, { level: typeof data === 'string' && path !== 'mimetype' ? 6 : 0 }];
 	}
-	return zipSync(zip, { mtime: book.made });
+	return zipSync(zip, { mtime: made });
+}
+
+/** The work's EPUB, as the bytes of its zip. */
+export function buildEpub(book: Book): Uint8Array<ArrayBuffer> {
+	return zipBook(epubFiles(book), book.made);
 }
