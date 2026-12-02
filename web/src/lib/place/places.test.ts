@@ -6,6 +6,7 @@ import {
 	percentThrough,
 	type Place,
 	placeAt,
+	placesPage,
 	scrollDelta,
 	serializePlaces,
 	withoutPlace,
@@ -108,6 +109,35 @@ describe('withPlace and withoutPlace', () => {
 		const none = withoutPlace(two, 5);
 		expect(none.size).toBe(0);
 		expect(two.size).toBe(1);
+	});
+});
+
+describe('placesPage', () => {
+	// Works 1 to 5, saved in the order 3, 1, 5, 2 (2 and 4 at the same time).
+	const places = new Map([
+		[1, { ...place, savedAt: 40 }],
+		[2, { ...place, savedAt: 10 }],
+		[3, { ...place, savedAt: 50 }],
+		[4, { ...place, savedAt: 10 }],
+		[5, { ...place, savedAt: 30 }]
+	]);
+	const ids = (p: { rows: { id: number }[] }) => p.rows.map((r) => r.id);
+
+	it('pages the places most recently saved first, ties by work ID', () => {
+		expect(placesPage(places, 1, 2)).toMatchObject({ page: 1, pages: 3 });
+		expect(ids(placesPage(places, 1, 2))).toEqual([3, 1]);
+		expect(ids(placesPage(places, 2, 2))).toEqual([5, 2]);
+		expect(ids(placesPage(places, 3, 2))).toEqual([4]);
+		expect(placesPage(places, 1, 2).rows[0]?.place).toBe(places.get(3));
+	});
+
+	it('shows the last page for one past the end, and the first for one before it', () => {
+		expect(placesPage(places, 9, 2)).toMatchObject({ page: 3, pages: 3 });
+		expect(placesPage(places, 0, 2)).toMatchObject({ page: 1 });
+	});
+
+	it('is one empty page with no places', () => {
+		expect(placesPage(new Map(), 4, 20)).toEqual({ page: 1, pages: 1, rows: [] });
 	});
 });
 

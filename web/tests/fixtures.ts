@@ -33,6 +33,7 @@ export type AccountKey =
 	| 'works'
 	| 'settings'
 	| 'places'
+	| 'reading'
 	| 'screenshots'
 	| 'reset_both'
 	| 'reset_password'

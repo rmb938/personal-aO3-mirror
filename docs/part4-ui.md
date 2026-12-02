@@ -177,7 +177,8 @@ clean checkout works and serves "UI not built" (and `serve` logs a warning).
   (`e2eseed.Accounts`, stage 6a) are one per group of tests, since a test that changes an
   account (password, recovery codes, sessions, backoff, last TOTP step) would disturb any other
   test using it: `e2e_reader` (login), `e2e_sessions`, `e2e_password` and `e2e_recovery` (the
-  account page), `e2e_works` and `e2e_settings` (stages 8 and 9a), `e2e_screenshots` (the
+  account page), `e2e_works` and `e2e_settings` (stages 8 and 9a), `e2e_places` and
+  `e2e_reading` (stages 9b and 9c-b), `e2e_screenshots` (the
   screenshots below), and `e2e_reset_both`,
   `e2e_reset_password`, `e2e_reset_totp` and `e2e_reset_shots` (stage 6b, one per reset link). Each has its own random TOTP secret and recovery codes, printed in the JSON
   line under `accounts`, keyed by the part after `e2e_`. Under `links` are the invite and reset
@@ -624,7 +625,7 @@ Stages 1–2 are Go only; 3 onwards add the UI. Each stage keeps `make check` gr
       `IN` in `workWhere` (a plan test checks it reads by primary key under every sort), and
       `runtime.Params.IDList` parses the list (`DetailIDList`). Orval's client sends an array
       as `ids=1%2C2`, which decodes to the same list.
-    - [ ] **9c-b. The page.** `/reading`, "Currently reading" in the header. The places sorted
+    - [x] **9c-b. The page.** `/reading`, "Currently reading" in the header. The places sorted
       by saved time, paged on the client 20 at a time (`?page=N`, like the home page), so a
       page is one `listWorks({ ids, per_page: 20 })`, its items put back in saved order. Each
       blurb gets its saved place ("Chapter 5, about 40% through", when saved), Continue and
@@ -636,6 +637,18 @@ Stages 1–2 are Go only; 3 onwards add the UI. Each stage keeps `make check` gr
       so the API's 100-ID cap never binds, even at 9b's 500 places; a future view needing
       every place at once would split the IDs into requests of 100, sent in parallel (at most
       5).
+      As built: `placesPage` (`#lib/place/places.ts`, unit-tested) sorts and pages the places
+      (ties by work ID; a page past the end shows the last, so forgetting the last page's
+      places never leaves it empty). The page keeps the blurbs it has fetched by ID (null for
+      a work the mirror left out) and asks only for the rows it lacks: the whole page on
+      arrival, then, after a Forget, just the row moved up from the next page; going back to
+      a page already seen asks for nothing. A failed request shows the error with Try again.
+      `WorkBlurb`'s `savedTime` adds ", saved <date and time>" to its place line
+      (`formatTime` now also takes epoch ms). Playwright (`tests/reading.spec.ts`, seeded
+      account `reading`, places written straight to storage): the order, a missing work's
+      row and its Forget, the blurb's place line and Continue link, one request per page with
+      exactly its IDs, a Forget asking only for the moved-up row while the page keeps 20
+      rows, paging both ways and past the end, and the empty page. Screenshot `reading`.
 - [ ] **10a. EPUB of a work.** Built in the browser (EPUB 3, JSZip) from the revealed work and
   chapters, sanitized the same way, images included, skin left out.
 - [ ] **10b. EPUB of a series.** The mirrored works in order, one EPUB, with a note on missing
