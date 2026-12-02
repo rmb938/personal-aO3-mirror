@@ -108,6 +108,17 @@ func workWhere(f model.WorkFilter) (string, []any, error) {
 		}
 		cond(`id IN (SELECT rowid FROM works_fts WHERE works_fts MATCH ?)`, m)
 	}
+	if n := len(f.IDs); n > 0 {
+		if n > model.MaxWorkFilterIDs {
+			return "", nil, fmt.Errorf("store: works: %d work ids (max %d)", n, model.MaxWorkFilterIDs)
+		}
+		ids := make([]any, n)
+		for i, id := range f.IDs {
+			ids[i] = id
+		}
+		// The primary key: at most MaxWorkFilterIDs rows, so sorting them is cheap.
+		cond(`id IN (?`+strings.Repeat(`,?`, n-1)+`)`, ids...)
+	}
 	for _, ids := range [][]int64{f.Tags, f.ExcludeTags} {
 		if len(ids) > model.MaxWorkFilterTags {
 			return "", nil, fmt.Errorf("store: works: %d tag ids (max %d)", len(ids), model.MaxWorkFilterTags)

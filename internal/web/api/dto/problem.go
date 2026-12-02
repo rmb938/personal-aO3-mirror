@@ -142,6 +142,7 @@ const (
 	ParamPage      ParamName = "page"
 	ParamPerPage   ParamName = "per_page"
 	ParamID        ParamName = "id"
+	ParamIDs       ParamName = "ids"
 	ParamJobID     ParamName = "job_id"
 	ParamState     ParamName = "state"
 	ParamKind      ParamName = "kind"
@@ -159,7 +160,7 @@ const (
 	ParamReveal ParamName = "reveal_fanwork"
 )
 
-var paramNames = []ParamName{ParamPage, ParamPerPage, ParamID, ParamJobID, ParamState, ParamKind, ParamSourceID, ParamPosition,
+var paramNames = []ParamName{ParamPage, ParamPerPage, ParamID, ParamIDs, ParamJobID, ParamState, ParamKind, ParamSourceID, ParamPosition,
 	ParamSort, ParamDirection, ParamTagName, ParamSHA256, ParamReveal}
 
 // Known reports whether p is a declared name.

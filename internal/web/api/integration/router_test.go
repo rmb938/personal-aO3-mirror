@@ -222,7 +222,7 @@ var routeSamples = map[string]routeSample{
 	"GET /api/v1/jobs":                 {target: "/api/v1/jobs?state=failed&kind=source_add", status: http.StatusOK, content: true},
 	"GET /api/v1/jobs/{id}":            {target: "/api/v1/jobs/2", status: http.StatusOK, content: true},
 	"GET /api/v1/status":               {target: "/api/v1/status", status: http.StatusOK, content: true},
-	"GET /api/v1/works":                {target: "/api/v1/works?sort=title", status: http.StatusOK, content: true},
+	"GET /api/v1/works":                {target: "/api/v1/works?ids=7,9&sort=title", status: http.StatusOK, content: true},
 	"QUERY /api/v1/works": {target: "/api/v1/works?per_page=5", status: http.StatusOK, content: true,
 		body: `{"fetched":true,"words":{"min":1},"sort":"title"}`},
 	"GET /api/v1/works/{id}":          {target: "/api/v1/works/9", status: http.StatusOK, content: true},

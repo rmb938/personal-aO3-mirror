@@ -610,13 +610,32 @@ Stages 1–2 are Go only; 3 onwards add the UI. Each stage keeps `make check` gr
     work's place continues in the entire work; a one-shot; forgetting from the banner, the
     blurb and Settings (with its Keep them); another tab's blurb updating. Screenshots
     `work-place-saved`, `work-place-offer` and `home-place`.
-  - [ ] **9c. Currently reading.** (Asked by the user 2026-11-30, as a follow-up to 9b.) A page
+  - **9c. Currently reading.** (Asked by the user 2026-11-30, as a follow-up to 9b.) A page
     listing the works this device has a saved place for, most recently saved first, each as a
-    blurb with its Continue link and Forget, linked from the header. To be designed with the
-    user when it starts. Open question: how to fetch blurbs for a list of up to 500 work IDs.
-    `listWorks` has no ID filter; `QUERY` may take one, or the API gains a batch read (one
-    request, not one `getWork` per place). Saved places whose work has left the mirror need a
-    way out (shown as missing, with Forget).
+    blurb with its Continue link and Forget, linked from the header. Decided with the user
+    (2026-11-30), in two PRs:
+    - [x] **9c-a. Works by ID (Go).** `GET /api/v1/works` takes `ids`, 1 to 100 distinct work
+      IDs as one comma-separated value (`style: form, explode: false`; the API refuses
+      repeated names and caps a request at 32 values, so not `ids=1&ids=2`). Not QUERY, whose
+      shared search rate limit a page of the reading list shouldn't spend, and not a new
+      route. The sort and paging still apply, and IDs the mirror lacks are left out of the
+      items and the total. The scoped works lists (tag, creator, collection) don't take it.
+      As built: `model.WorkFilter.IDs` (at most `MaxWorkFilterIDs`, 100) is a primary key
+      `IN` in `workWhere` (a plan test checks it reads by primary key under every sort), and
+      `runtime.Params.IDList` parses the list (`DetailIDList`). Orval's client sends an array
+      as `ids=1%2C2`, which decodes to the same list.
+    - [ ] **9c-b. The page.** `/reading`, "Currently reading" in the header. The places sorted
+      by saved time, paged on the client 20 at a time (`?page=N`, like the home page), so a
+      page is one `listWorks({ ids, per_page: 20 })`, its items put back in saved order. Each
+      blurb gets its saved place ("Chapter 5, about 40% through", when saved), Continue and
+      Forget. A place whose work isn't in the mirror keeps its position as "Work N is no
+      longer in your mirror" with the saved date and Forget; nothing is forgotten
+      automatically. The page count and each page's rows come from the saved places, never
+      from the API's `total` (which leaves missing works out), so a page with a missing work
+      still has 20 rows and the paging doesn't shift. A page only ever sends its own 20 IDs,
+      so the API's 100-ID cap never binds, even at 9b's 500 places; a future view needing
+      every place at once would split the IDs into requests of 100, sent in parallel (at most
+      5).
 - [ ] **10a. EPUB of a work.** Built in the browser (EPUB 3, JSZip) from the revealed work and
   chapters, sanitized the same way, images included, skin left out.
 - [ ] **10b. EPUB of a series.** The mirrored works in order, one EPUB, with a note on missing

@@ -63,6 +63,10 @@ var MaxWorkStatuses = len(WorkStatuses())
 // list plus the path tag of a tag's works route.
 const MaxWorkFilterTags = 21
 
+// MaxWorkFilterIDs bounds WorkFilter.IDs: the API's largest page, so one page can hold every
+// listed work.
+const MaxWorkFilterIDs = 100
+
 // WorkFilter selects and orders works, after AO3's work_search filters; zero fields match
 // everything. Offset and Limit only apply to store.FindWorks (CountWorks ignores them).
 //
@@ -74,6 +78,7 @@ type WorkFilter struct {
 	// Query is search text (see searchquery.Terms) matched against titles, summaries, creators and
 	// tags, like AO3's query field. It holds fanwork content: never log it.
 	Query         string
+	IDs           []int64      // nil = any; else only these works (at most MaxWorkFilterIDs)
 	Tags          []int64      // every one must match (AO3 filter_ids; at most MaxWorkFilterTags)
 	ExcludeTags   []int64      // none may match (AO3 excluded_tag_ids; at most MaxWorkFilterTags)
 	CreatorID     int64        // 0 = any; else works with this creator (pseud) in the byline (AO3 pseud_ids)
