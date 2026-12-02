@@ -108,6 +108,17 @@ test('login and account pages', async ({ page, server }) => {
 	await expect(page.getByRole('link', { name: 'Continue reading' })).toBeVisible();
 	await shoot(page, 'home-place');
 
+	// Currently reading: that place, and an older one whose work isn't in the mirror.
+	await page.evaluate(() => {
+		const places = JSON.parse(localStorage.getItem('ao3mirror.places') ?? '{}') as Record<string, unknown>;
+		places['900001'] = { view: 'chapter', position: 2, fraction: 0.5, savedAt: Date.parse('2026-11-20T18:30:00Z') };
+		localStorage.setItem('ao3mirror.places', JSON.stringify(places));
+	});
+	await page.reload();
+	await page.getByRole('link', { name: 'Currently reading' }).click();
+	await expect(page.getByText('Work 900001 is no longer in your mirror.')).toBeVisible();
+	await shoot(page, 'reading');
+
 	// Account page.
 	await page.getByRole('link', { name: 'Account' }).click();
 	await expect(page.getByRole('region', { name: "Where you're signed in" }).getByRole('listitem')).toHaveCount(1);

@@ -160,6 +160,30 @@ export function withoutPlace(places: Places, id: number): Places {
 	return next;
 }
 
+/** One page of the saved places, most recently saved first (the reading list, stage 9c-b). */
+export interface PlacesPage {
+	/** The page shown: the one asked for, or the last when it is past the end. */
+	page: number;
+	/** How many pages the places fill; 1 when there are none. */
+	pages: number;
+	/** The page's places, in order. */
+	rows: { id: number; place: Place }[];
+}
+
+/**
+ * Page `page` (1-based) of `places`, `perPage` at a time, the most recently saved first (ties by
+ * work ID, so the order is stable). A page past the end is the last one, so forgetting the last
+ * page's places never leaves an empty page.
+ */
+export function placesPage(places: Places, page: number, perPage: number): PlacesPage {
+	const newest = [...places]
+		.sort(([idA, a], [idB, b]) => b.savedAt - a.savedAt || idA - idB)
+		.map(([id, place]) => ({ id, place }));
+	const pages = Math.max(1, Math.ceil(newest.length / perPage));
+	const shown = Math.min(Math.max(1, page), pages);
+	return { page: shown, pages, rows: newest.slice((shown - 1) * perPage, shown * perPage) };
+}
+
 /** A chapter's box on the page, relative to the viewport (getBoundingClientRect's). */
 export interface ChapterBox {
 	position: number;

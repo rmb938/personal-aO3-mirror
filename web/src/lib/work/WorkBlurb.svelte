@@ -8,6 +8,7 @@
 	import { resolve } from '$app/paths';
 
 	import type { WorkBlurb } from '#lib/api/api.gen.ts';
+	import { formatTime } from '#lib/format.ts';
 	import { continueHref, describePlace } from '#lib/place/links.ts';
 	import { forgetPlace, saved } from '#lib/place/state.svelte.ts';
 
@@ -16,9 +17,18 @@
 	import { blurbTags, chapterCount } from './meta.ts';
 	import WorkHtml from './WorkHtml.svelte';
 
-	let { work }: { work: WorkBlurb } = $props();
+	// savedTime adds when the place was saved to its line (the reading list, stage 9c-b).
+	let { work, savedTime = false }: { work: WorkBlurb; savedTime?: boolean } = $props();
 
 	const at = $derived(saved.places.get(work.id));
+	/** The saved place as a person reads it, with when it was saved if asked for. */
+	const where = $derived.by(() => {
+		if (at === undefined) {
+			return '';
+		}
+		const place = describePlace(at, isChaptered(work.chapters_posted, work.chapters_expected));
+		return savedTime ? `${place}, saved ${formatTime(at.savedAt)}` : place;
+	});
 	const fandoms = $derived(work.tags.filter((t) => t.type === 'Fandom'));
 	const tags = $derived(blurbTags(work.tags));
 	const count = new Intl.NumberFormat();
@@ -33,7 +43,7 @@
 		<p class="place">
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- continueHref resolves -->
 			<a href={continueHref(work.id, at)}>Continue reading</a>
-			<span class="where">({describePlace(at, isChaptered(work.chapters_posted, work.chapters_expected))})</span>
+			<span class="where">({where})</span>
 			<button
 				type="button"
 				onclick={() => {

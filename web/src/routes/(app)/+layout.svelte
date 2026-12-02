@@ -87,6 +87,7 @@
 		<a class="home" href={resolve('/(app)')}>ao3mirror</a>
 		<span class="account">
 			<span>Signed in as <strong>{status.account.username}</strong></span>
+			<a href={resolve('/(app)/reading')}>Currently reading</a>
 			<a href={resolve('/(app)/account')}>Account</a>
 			<ReaderSettings />
 			<button type="button" onclick={signOut} disabled={loggingOut}>Log out</button>
