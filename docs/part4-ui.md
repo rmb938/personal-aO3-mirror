@@ -683,8 +683,9 @@ Stages 1–2 are Go only; 3 onwards add the UI. Each stage keeps `make check` gr
   always }`: ebook-convert splits the book into files at those headings, and ours are files
   already, so a break at each chapter page's top offset the jump to it from the contents
   (found by the user in an e-reader). **Open:** in Okular (scrolling), a jump from the
-  contents still lands about half a page off, above or below the chapter's start. On hold
-  (2026-12-02) until AO3's EPUB downloads are back, to compare one in the same app. If
+  contents still lands about half a page off, above or below the chapter's start. Calibre's
+  viewer jumps to each chapter correctly, so this looks like Okular's. On hold
+  (2026-12-02) until AO3's EPUB downloads are back, to compare one in Okular. If
   AO3's lands right, the candidates are contents entries pointing at an anchor on the
   chapter heading (if Calibre does that; check its code), and images without a width and
   height (read from their bytes) moving the text as they load. The table of contents is Preface, each chapter's
