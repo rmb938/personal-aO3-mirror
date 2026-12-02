@@ -11,7 +11,8 @@ import {
 	parseId,
 	revisedLabel,
 	seriesGap,
-	statusNote
+	statusNote,
+	workStats
 } from './meta';
 
 function tag(id: number, type: TagType): WorkTag {
@@ -127,6 +128,37 @@ describe('revisedLabel', () => {
 
 	it('shows the date of a work known only from a listing, which has no published date', () => {
 		expect(revisedLabel({ revised_on: '2025-06-07', complete: false })).toBe('Updated');
+	});
+});
+
+describe('workStats', () => {
+	const stats = { kudos: 1200, hits: 34567, comments: 8, bookmarks: 90 };
+
+	it("lists AO3's stats in its order", () => {
+		const work = {
+			published_on: '2025-01-02',
+			revised_on: '2025-06-07',
+			complete: true,
+			words: 12345,
+			chapters_posted: 3,
+			chapters_expected: 3,
+			stats
+		};
+		expect(workStats(work)).toEqual([
+			['Published', '2025-01-02'],
+			['Completed', '2025-06-07'],
+			['Words', '12,345'],
+			['Chapters', '3/3'],
+			['Kudos', '1,200'],
+			['Hits', '34,567'],
+			['Comments', '8'],
+			['Bookmarks', '90']
+		]);
+	});
+
+	it('leaves out dates it lacks', () => {
+		const labels = workStats({ complete: false, words: 1, chapters_posted: 1, stats }).map(([label]) => label);
+		expect(labels).toEqual(['Words', 'Chapters', 'Kudos', 'Hits', 'Comments', 'Bookmarks']);
 	});
 });
 

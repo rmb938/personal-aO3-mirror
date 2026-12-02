@@ -2,7 +2,7 @@
 // order, the chapter count, the byline and the partial-series note. Pure functions, so the
 // wording is unit-tested.
 
-import type { TagType, WorkCreator, WorkSeries, WorkStatus, WorkTag } from '#lib/api/api.gen.ts';
+import type { TagType, WorkCreator, WorkSeries, WorkStats, WorkStatus, WorkTag } from '#lib/api/api.gen.ts';
 
 /** The tag groups in the order AO3's work page shows them, with its labels. */
 const tagGroups: readonly { type: TagType; label: string; plural: string }[] = [
@@ -108,6 +108,40 @@ export function revisedLabel(w: {
 		return undefined;
 	}
 	return w.complete ? 'Completed' : 'Updated';
+}
+
+const count = new Intl.NumberFormat();
+
+/**
+ * The stats line's label and value pairs, in AO3's order: the dates, words, chapters and the
+ * counts. The work page's metadata box and the EPUB's preface both show it.
+ */
+export function workStats(w: {
+	published_on?: string;
+	revised_on?: string;
+	complete: boolean;
+	words: number;
+	chapters_posted: number;
+	chapters_expected?: number;
+	stats: WorkStats;
+}): [string, string][] {
+	const out: [string, string][] = [];
+	if (w.published_on !== undefined) {
+		out.push(['Published', w.published_on]);
+	}
+	const revised = revisedLabel(w);
+	if (revised !== undefined && w.revised_on !== undefined) {
+		out.push([revised, w.revised_on]);
+	}
+	out.push(
+		['Words', count.format(w.words)],
+		['Chapters', chapterCount(w.chapters_posted, w.chapters_expected)],
+		['Kudos', count.format(w.stats.kudos)],
+		['Hits', count.format(w.stats.hits)],
+		['Comments', count.format(w.stats.comments)],
+		['Bookmarks', count.format(w.stats.bookmarks)]
+	);
+	return out;
 }
 
 /** What the work page says about a work that isn't simply on AO3 any more, if anything. */

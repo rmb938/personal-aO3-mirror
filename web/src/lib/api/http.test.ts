@@ -104,6 +104,22 @@ describe('apiFetch', () => {
 		expect(problemSlug(got.data)).toBe('not-found');
 	});
 
+	it('hands over a success that is not JSON as a Blob', async () => {
+		const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+		new FakeAPI(() => new Response(bytes, { status: 200, headers: { 'Content-Type': 'image/png' } }));
+		const got = await apiFetch<Got>('/x', {});
+		expect(got.status).toBe(200);
+		expect(got.data).toBeInstanceOf(Blob);
+		expect(new Uint8Array(await (got.data as Blob).arrayBuffer())).toEqual(bytes);
+	});
+
+	it('parses a +json success', async () => {
+		new FakeAPI(
+			() => new Response('{"a":1}', { status: 200, headers: { 'Content-Type': 'application/merge-patch+json; charset=utf-8' } })
+		);
+		expect((await apiFetch<Got>('/x', {})).data).toEqual({ a: 1 });
+	});
+
 	it('rejects a body that is not JSON', async () => {
 		new FakeAPI(() => new Response('<html>', { status: 502 }));
 		await expect(apiFetch<Got>('/x', {})).rejects.toThrow(SyntaxError);
