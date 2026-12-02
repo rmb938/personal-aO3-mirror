@@ -34,6 +34,7 @@ export type AccountKey =
 	| 'settings'
 	| 'places'
 	| 'reading'
+	| 'epub'
 	| 'screenshots'
 	| 'reset_both'
 	| 'reset_password'

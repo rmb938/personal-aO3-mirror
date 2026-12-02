@@ -16,6 +16,7 @@
 	import { anchorAt, blockSpan, resolveAnchor } from '#lib/place/anchor.ts';
 	import PlaceOffer from '#lib/place/PlaceOffer.svelte';
 	import { type ChapterBox, placeAt, resumeParam, scrollDelta } from '#lib/place/places.ts';
+	import EpubButton from '#lib/epub/EpubButton.svelte';
 	import { savePlace, saved } from '#lib/place/state.svelte.ts';
 	import { skinScopeClass } from '#lib/sanitize/skin.ts';
 
@@ -50,6 +51,8 @@
 		})
 	);
 	const note = $derived(statusNote(work.status));
+	/** Whether the work's text is mirrored, so there is something to put in an EPUB. */
+	const mirrored = $derived(work.last_fetched_at !== undefined && work.chapters.length > 0);
 
 	/** Where the work's end notes are: here, or on the last chapter's page. */
 	const endNotesHref = $derived(
@@ -247,12 +250,18 @@
 	<PlaceOffer workId={work.id} {chaptered} />
 {/if}
 
-{#if ctx.skin.kind === 'sheet'}
-	<!-- AO3's "Hide Creator's Style", in the work's navigation; here, for this work while it is open. -->
-	<p class="style-toggle">
-		<button type="button" onclick={() => (ctx.skinShown = !ctx.skinShown)}>
-			{ctx.skinShown ? "Hide Creator's Style" : "Show Creator's Style"}
-		</button>
+{#if ctx.skin.kind === 'sheet' || mirrored}
+	<!-- The work's actions, as in AO3's work navigation: its style toggle and the download. -->
+	<p class="work-actions">
+		{#if ctx.skin.kind === 'sheet'}
+			<!-- AO3's "Hide Creator's Style"; here, for this work while it is open. -->
+			<button type="button" onclick={() => (ctx.skinShown = !ctx.skinShown)}>
+				{ctx.skinShown ? "Hide Creator's Style" : "Show Creator's Style"}
+			</button>
+		{/if}
+		{#if mirrored}
+			<EpubButton {work} />
+		{/if}
 	</p>
 {/if}
 
@@ -386,9 +395,13 @@
 		font-size: var(--reading-size);
 	}
 
-	.style-toggle {
+	.work-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2) var(--space-3);
+		align-items: center;
+		justify-content: center;
 		margin-block: var(--space-2) 0;
-		text-align: center;
 	}
 
 	header {

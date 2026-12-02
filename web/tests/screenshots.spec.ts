@@ -83,6 +83,11 @@ test('login and account pages', async ({ page, server }) => {
 	await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
 	await shoot(page, 'work-settings');
 	await page.getByRole('button', { name: 'Close' }).click();
+	// The work's actions after an EPUB download (the book itself: epub.spec.ts).
+	const actions = page.locator('.work-actions');
+	await Promise.all([page.waitForEvent('download'), actions.getByRole('button', { name: 'Download EPUB' }).click()]);
+	await expect(actions.getByText('EPUB saved.')).toBeVisible();
+	await shoot(page, 'work-epub-saved', actions);
 
 	// The entire work: every chapter, and the work's end notes after them.
 	await page.getByRole('link', { name: 'Entire Work' }).click();

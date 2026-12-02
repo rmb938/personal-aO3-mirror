@@ -6,33 +6,12 @@
 <script lang="ts">
 	import type { Work } from '#lib/api/api.gen.ts';
 
-	import { chapterCount, groupTags, revisedLabel } from './meta.ts';
+	import { groupTags, workStats } from './meta.ts';
 
 	let { work }: { work: Work } = $props();
 
-	const count = new Intl.NumberFormat();
-
 	const groups = $derived(groupTags(work.tags));
-	/** The stats line's label and value pairs, in AO3's order. */
-	const stats = $derived.by(() => {
-		const out: [string, string][] = [];
-		if (work.published_on !== undefined) {
-			out.push(['Published', work.published_on]);
-		}
-		const revised = revisedLabel(work);
-		if (revised !== undefined && work.revised_on !== undefined) {
-			out.push([revised, work.revised_on]);
-		}
-		out.push(
-			['Words', count.format(work.words)],
-			['Chapters', chapterCount(work.chapters_posted, work.chapters_expected)],
-			['Kudos', count.format(work.stats.kudos)],
-			['Hits', count.format(work.stats.hits)],
-			['Comments', count.format(work.stats.comments)],
-			['Bookmarks', count.format(work.stats.bookmarks)]
-		);
-		return out;
-	});
+	const stats = $derived(workStats(work));
 </script>
 
 <dl class="meta">

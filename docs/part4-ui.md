@@ -52,7 +52,7 @@ readability in review and a mainstream ecosystem.
 | Work skins | Sanitized and scoped under `#workskin`, applied as constructable stylesheets, with a "hide creator's style" toggle. |
 | Images | Only `<img src>` from the existing reveal-only `GET /api/v1/images/{sha256}`. |
 | Reader comforts | Dark mode (follows the system), font size and reading width, remembered reading position. All per device in localStorage. |
-| Offline | No PWA or service worker. Instead, EPUB download of a work, and of a whole series (which AO3 itself doesn't offer), built in the browser from the revealed JSON (JSZip). No server change. |
+| Offline | No PWA or service worker. Instead, EPUB download of a work, and of a whole series (which AO3 itself doesn't offer), built in the browser from the revealed JSON (fflate, changed from JSZip in stage 10a: see there). No server change. |
 | TOTP setup | Render a QR code of the otpauth URI (one small QR dependency) and show the text secret. |
 | MVP | Login and account pages, and reading works. Browse/search and source management come in Part 4b. |
 | Dev data | A seeded fake server: a fresh temp data dir filled with lorem-ipsum works, tags, series, images and a test user. Claude reveals against it only in automated tests (Playwright under `make`, the server started by the test, like Go tests with `runtime.RevealParam`). **Claude never drives a browser with reveal**, against any server. |
@@ -178,7 +178,7 @@ clean checkout works and serves "UI not built" (and `serve` logs a warning).
   account (password, recovery codes, sessions, backoff, last TOTP step) would disturb any other
   test using it: `e2e_reader` (login), `e2e_sessions`, `e2e_password` and `e2e_recovery` (the
   account page), `e2e_works` and `e2e_settings` (stages 8 and 9a), `e2e_places` and
-  `e2e_reading` (stages 9b and 9c-b), `e2e_screenshots` (the
+  `e2e_reading` (stages 9b and 9c-b), `e2e_epub` (stage 10a), `e2e_screenshots` (the
   screenshots below), and `e2e_reset_both`,
   `e2e_reset_password`, `e2e_reset_totp` and `e2e_reset_shots` (stage 6b, one per reset link). Each has its own random TOTP secret and recovery codes, printed in the JSON
   line under `accounts`, keyed by the part after `e2e_`. Under `links` are the invite and reset
@@ -649,8 +649,76 @@ Stages 1–2 are Go only; 3 onwards add the UI. Each stage keeps `make check` gr
       row and its Forget, the blurb's place line and Continue link, one request per page with
       exactly its IDs, a Forget asking only for the moved-up row while the page keeps 20
       rows, paging both ways and past the end, and the empty page. Screenshot `reading`.
-- [ ] **10a. EPUB of a work.** Built in the browser (EPUB 3, JSZip) from the revealed work and
-  chapters, sanitized the same way, images included, skin left out.
+- [x] **10a. EPUB of a work.** Built in the browser (EPUB 3) from the revealed work and
+  chapters, sanitized the same way, images included, skin left out. Decided with the user
+  (2026-12-02): **fflate** 0.8.3 instead of JSZip, whose last real release was 3.10.1 (2022;
+  3.10.2 is a metadata republish) and which pulls in pako 1, readable-stream 2, lie and
+  setimmediate; fflate has no dependencies, keeps the entries in the order given and stores an
+  entry uncompressed on request (both checked in its `zipSync` source), which OCF needs for
+  `mimetype`. **Raster images only**: JPEG, PNG, GIF and WebP, recognised by their bytes (never
+  the stored Content-Type); an SVG or anything else gets the page's "[Image not mirrored]"
+  note, since some e-readers run an SVG's script. **The button** sits with "Hide Creator's
+  Style" in a row of the work's actions above the chapter navigation (so a one-shot, which has
+  no navigation, gets it too), shown when the work's text is mirrored.
+  As built: `#lib/epub/download.ts` fetches the chapters (`getWorkChapters`, or one
+  `getChapter` at a time after a 422 `work-too-large`, as the reader falls back), then each
+  downloaded image once (`getImage`; a 404 is left out), builds the book and saves it through an
+  object URL and `<a download>` (`epubFilename`: the title without characters file systems
+  refuse, cut at 100 graphemes, else `work-<id>`). `apiFetch` now hands a success that isn't
+  JSON over as a Blob, as the generated types always said (it used to JSON-parse an image).
+  **Laid out as AO3's own download** (asked by the user 2026-12-02), read from otwarchive:
+  AO3 renders `app/views/downloads/show.html.erb` (preface, chapters, afterword) in the
+  `barebones` layout and has Calibre's `ebook-convert` split it at the preface, each chapter
+  and the afterword (`DownloadWriter`, its `--chapter` XPaths), adding
+  `public/stylesheets/ebooks.css`. So the book's pages have the templates' elements, ids,
+  classes and words (`#preface` with its hidden `h2.toc-heading`, the "Posted originally on
+  the Archive of Our Own at …" message, `.meta dl.tags` with Tag::VISIBLE's types only and
+  "Additional Tags", AO3's four stats (Published, Updated/Completed, Words, Chapters; not the
+  kudos, hits, comments and bookmarks the page shows), `h1`, `.byline`, "Summary" and "Notes"
+  as plain paragraphs, `.endnote-link`; `#chapters.userstuff` with `div.meta.group` and
+  `h2.heading`, or a one-shot's hidden title heading, and `#endnotesN`; `#afterword` always,
+  with `#endnotes` and "Please drop by the Archive and comment…" linking to the work's AO3
+  comment form), and `style.css` is the layout's styles followed by `ebooks.css`, plus
+  ebook-convert's default 5pt page margins. Except the layout's `.meta h2 { page-break-before:
+  always }`: ebook-convert splits the book into files at those headings, and ours are files
+  already, so a break at each chapter page's top offset the jump to it from the contents
+  (found by the user in an e-reader). **Open:** in Okular (scrolling), a jump from the
+  contents still lands about half a page off, above or below the chapter's start. Calibre's
+  viewer jumps to each chapter correctly, so this looks like Okular's. On hold
+  (2026-12-02) until AO3's EPUB downloads are back, to compare one in Okular. If
+  AO3's lands right, the candidates are contents entries pointing at an anchor on the
+  chapter heading (if Calibre does that; check its code), and images without a width and
+  height (read from their bytes) moving the text as they load. The table of contents is Preface, each chapter's
+  heading (a one-shot's title) and Afterword, in `nav.xhtml` and in an EPUB 2 `toc.ncx` (as
+  Calibre writes), which older e-readers jump between chapters with. The metadata is what
+  AO3 passes ebook-convert: the creators as one name (`Download#authors`, sorted), publisher
+  "Archive of Our Own", the subjects "Fanworks" then the tags, the revised date, and the
+  first series (Calibre's `calibre:series` meta and an EPUB 3 collection). Left different:
+  `dc:language` (below), tags and series as text rather than AO3 links, a one-shot's
+  chapter end notes kept (AO3's one-shot page drops them), and the "[Image not mirrored]"
+  note.
+  `#lib/epub/build.ts` writes `mimetype` (first, stored), `META-INF/container.xml`, and in
+  `OEBPS/` the package document, `nav.xhtml`, `toc.ncx`, `style.css`, `preface.xhtml`,
+  `chapter-N.xhtml`, `afterword.xhtml`, and `images/<sha256>.<ext>` for the images a page
+  uses. (`workStats` moved from `WorkMeta` into `meta.ts` along the way.) Every page is an
+  XHTML document built with the DOM and written by
+  XMLSerializer, so nothing is spliced into markup by hand; the work's HTML goes through
+  `sanitizeFragment` (the page's sanitizer and allowlist, returning an inert fragment, with
+  images pointing into the book). Before writing, `<a name>` becomes an id (XHTML has no
+  `name`; footnote links point at them), a repeated id is dropped, and characters XML can't
+  hold are removed (control characters the HTML parser passes, lone surrogates). The AO3
+  address is the identifier and source, the summary the plain-text description.
+  `dc:language` is `und`: the mirror stores the language's name ("English"), not its
+  code; storing AO3's `lang` would need the parser, store and API. Progress ("Fetching the
+  images (2 of 5)…") is a polite live region, not `role=status`, which "Save my place" has.
+  Tests: `files.test.ts` (signatures, names), `build.browser.test.ts` (the zip's first entry,
+  well-formed XML, manifest and spine, metadata, AO3's preface, chapters, one-shot and
+  afterword, both tables of contents, the stylesheet, images and notes, sanitizing,
+  XML-illegal characters, ids); Playwright (`tests/epub.spec.ts`,
+  seeded account `epub`): the chaptered work's pages and PNG (named by its SHA-256) with the
+  SVG and the queued image as notes and no skin, the hostile work's payloads absent, a
+  one-shot, the chapter-at-a-time fallback, and a failure with Try again. Screenshot
+  `work-epub-saved`.
 - [ ] **10b. EPUB of a series.** The mirrored works in order, one EPUB, with a note on missing
   parts.
 - [ ] **11. Release workflow.** GoReleaser on tags: UI build, cross-compiled binaries,

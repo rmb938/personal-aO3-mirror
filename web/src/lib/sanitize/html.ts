@@ -1,7 +1,8 @@
 // The HTML sanitizer: the only way work text (chapters, notes, summaries) becomes markup on the
 // page (docs/part4-ui.md, "Security model"). DOMPurify, limited to otwarchive's allowlist
 // (./allowlist.ts), returns a TrustedHTML from our Trusted Types policy, which
-// TrustedHtml.svelte renders. Images are rewritten to our own image route or dropped.
+// TrustedHtml.svelte renders. Images are rewritten to our own image route or dropped. The EPUB
+// (stage 10a) uses the same sanitizer through sanitizeFragment, with images pointing into the book.
 
 import DOMPurify, {
 	type Config,
@@ -70,10 +71,19 @@ function canonicalImageUrl(raw: string): string | undefined {
 	return u.href;
 }
 
+/**
+ * Where a mirrored image points: the `src` for a downloaded image's SHA-256, or undefined to
+ * leave the not-mirrored note in its place.
+ */
+export type ImageSrc = (sha256: string) => string | undefined;
+
+/** The page's images: our own image route. */
+const routeSrc: ImageSrc = (sha) => withReveal(getGetImageUrl(sha));
+
 /** Sanitizes one fragment of work HTML; `images` comes from imageMap. */
 export function sanitizeHtml(dirty: string, images: ImageMap): TrustedHTML {
 	const p = purifier();
-	call = { images, imageSrcs: new Set() };
+	call = { images, src: routeSrc, imageSrcs: new Set() };
 	try {
 		if (p.config.TRUSTED_TYPES_POLICY === null) {
 			// No Trusted Types in this browser, so no sink asks for a TrustedHTML: the
@@ -86,9 +96,24 @@ export function sanitizeHtml(dirty: string, images: ImageMap): TrustedHTML {
 	}
 }
 
-/** What the hooks need from the sanitizeHtml call they run in (sanitize is synchronous). */
+/**
+ * Sanitizes one fragment of work HTML the same way, into an inert DocumentFragment, for the
+ * EPUB (stage 10a), whose pages are built as XHTML documents. Images point where `src` says.
+ */
+export function sanitizeFragment(dirty: string, images: ImageMap, src: ImageSrc): DocumentFragment {
+	const p = purifier();
+	call = { images, src, imageSrcs: new Set() };
+	try {
+		return p.purify.sanitize(dirty, { ...p.config, RETURN_DOM_FRAGMENT: true });
+	} finally {
+		call = undefined;
+	}
+}
+
+/** What the hooks need from the sanitize call they run in (sanitize is synchronous). */
 interface Call {
 	images: ImageMap;
+	src: ImageSrc;
 	/** The image URLs this call wrote, the only `img src` values kept. */
 	imageSrcs: Set<string>;
 }
@@ -162,8 +187,8 @@ function onElement(node: Node, data: UponSanitizeElementHookEvent): void {
 	const img = node as Element;
 	const key = canonicalImageUrl(img.getAttribute('src') ?? '');
 	const sha = key === undefined ? undefined : call.images.get(key);
-	if (sha !== undefined) {
-		const src = withReveal(getGetImageUrl(sha));
+	const src = sha === undefined ? undefined : call.src(sha);
+	if (src !== undefined) {
 		call.imageSrcs.add(src);
 		img.setAttribute('src', src);
 		return;

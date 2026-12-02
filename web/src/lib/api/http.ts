@@ -122,10 +122,26 @@ export function withReveal(url: string): string {
 	return `${url}${sep}${REVEAL_PARAM}=${REVEAL_VALUE}`;
 }
 
-/** Sends the request and decodes the response. Generated bodies are strings, so a retry can resend them. */
+/**
+ * Sends the request and decodes the response. A success that isn't JSON (an image) is a Blob,
+ * as the generated types say; everything else is parsed as JSON, so an error page that isn't a
+ * problem (a proxy's HTML) throws. Generated bodies are strings, so a retry can resend them.
+ */
 async function send(req: Prepared): Promise<Decoded> {
 	const res = await fetch(req.url, req.init);
-	const text = noBody.has(res.status) ? '' : await res.text();
+	if (noBody.has(res.status)) {
+		return { data: undefined, status: res.status, headers: res.headers };
+	}
+	if (res.ok && !isJSON(res.headers.get('Content-Type'))) {
+		return { data: await res.blob(), status: res.status, headers: res.headers };
+	}
+	const text = await res.text();
 	const data: unknown = text === '' ? undefined : JSON.parse(text);
 	return { data, status: res.status, headers: res.headers };
+}
+
+/** Whether a Content-Type is JSON: `application/json`, or a `+json` type such as a problem's. */
+function isJSON(contentType: string | null): boolean {
+	const essence = (contentType ?? '').split(';', 1)[0]?.trim().toLowerCase() ?? '';
+	return essence === 'application/json' || (essence.startsWith('application/') && essence.endsWith('+json'));
 }
