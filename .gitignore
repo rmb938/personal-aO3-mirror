@@ -11,8 +11,9 @@ ao3mirror.local.yaml
 # GoReleaser output (make release-snapshot)
 /dist/
 
-# Claude local settings
+# Claude local settings, and the worktrees Claude Code creates
 .claude/settings.local.json
+/.claude/worktrees/
 
 # Web UI build output (make ui); only the placeholder dir marker is committed
 /internal/web/ui/dist/*
