@@ -174,9 +174,7 @@ function purifier(): Purifying {
 
 const globalAttributeSet = new Set(globalAttributes);
 
-const elementAttributeSets = new Map(
-	Object.entries(elementAttributes).map(([tag, names]) => [tag, new Set(names)])
-);
+const elementAttributeSets = new Map(Object.entries(elementAttributes).map(([tag, names]) => [tag, new Set(names)]));
 
 /** Every attribute name kept on some element; onAttribute narrows it per element. */
 const allowedAttributeNames = new Set([...globalAttributes, ...Object.values(elementAttributes).flat()]);

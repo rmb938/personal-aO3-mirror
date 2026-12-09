@@ -152,7 +152,12 @@ describe('sanitizeHtml', () => {
 		const map = imageMap(images);
 
 		it('points a downloaded image at our image route, with its other attributes', () => {
-			expect(clean('<img src="https://img.example/fixture-1.png" alt="Fixture" width="10" height="20" border="0" align="left">', map)).toBe(
+			expect(
+				clean(
+					'<img src="https://img.example/fixture-1.png" alt="Fixture" width="10" height="20" border="0" align="left">',
+					map
+				)
+			).toBe(
 				`<img src="${imageA.replaceAll('&', '&amp;')}" alt="Fixture" width="10" height="20" border="0" align="left">`
 			);
 		});
@@ -166,7 +171,9 @@ describe('sanitizeHtml', () => {
 			]) {
 				expect(parse(`<img src="${src}">`, map).querySelector('img')?.getAttribute('src'), src).toBe(imageA);
 			}
-			expect(parse('<img src="https://img.example/a b.png">', map).querySelector('img')?.getAttribute('src')).toBe(imageB);
+			expect(parse('<img src="https://img.example/a b.png">', map).querySelector('img')?.getAttribute('src')).toBe(
+				imageB
+			);
 		});
 
 		it('leaves a note where an image is not downloaded', () => {
@@ -189,10 +196,12 @@ describe('sanitizeHtml', () => {
 		});
 
 		it('never keeps a src it did not write', () => {
-			expect(clean('<img src="https://img.example/fixture-1.png" srcset="https://evil.example/x.png 2x">', map)).not.toContain(
-				'evil'
-			);
-			expect(parse('<img src="https://img.example/fixture-1.png"><img src="x">', map).querySelectorAll('img')).toHaveLength(1);
+			expect(
+				clean('<img src="https://img.example/fixture-1.png" srcset="https://evil.example/x.png 2x">', map)
+			).not.toContain('evil');
+			expect(
+				parse('<img src="https://img.example/fixture-1.png"><img src="x">', map).querySelectorAll('img')
+			).toHaveLength(1);
 		});
 
 		it('builds the map from downloaded images only', () => {

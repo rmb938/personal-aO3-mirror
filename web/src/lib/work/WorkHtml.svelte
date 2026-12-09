@@ -29,9 +29,9 @@
 	const role = $derived(chapterText ? 'article' : label === undefined ? undefined : 'region');
 </script>
 
-<svelte:element this={as} class={['userstuff', chapterText && 'module']} {role} aria-label={label}
-	><TrustedHtml html={clean} /></svelte:element
->
+<svelte:element this={as} class={['userstuff', chapterText && 'module']} {role} aria-label={label}>
+	<TrustedHtml html={clean} />
+</svelte:element>
 
 <style>
 	.userstuff {

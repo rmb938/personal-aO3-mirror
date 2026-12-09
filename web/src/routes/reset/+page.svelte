@@ -17,7 +17,8 @@
 	import RecoveryCodes from '#lib/auth/RecoveryCodes.svelte';
 	import TotpSetup from '#lib/auth/TotpSetup.svelte';
 
-	const unusableLink = "This reset link can't be used: it has expired, was used already or was revoked. Ask for a new one.";
+	const unusableLink =
+		"This reset link can't be used: it has expired, was used already or was revoked. Ask for a new one.";
 
 	let link = $derived(readLink(page.url.hash, 'reset'));
 	let askPassword = $derived(link?.scope !== undefined && scopeHasPassword(link.scope));
@@ -195,8 +196,10 @@
 				class="link"
 				onclick={() => {
 					startOver();
-				}}>Start over</button
+				}}
 			>
+				Start over
+			</button>
 		</div>
 	{/if}
 

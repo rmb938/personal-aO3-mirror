@@ -79,11 +79,14 @@
 			type="button"
 			onclick={() => {
 				error = '';
-			}}>Try again</button
+			}}
 		>
+			Try again
+		</button>
 	{:else}
 		<p class="muted">
-			{saved.places.size === 1 ? '1 saved place' : `${String(saved.places.size)} saved places`}{#if shown.pages > 1}, page
+			{saved.places.size === 1 ? '1 saved place' : `${String(saved.places.size)} saved places`}{#if shown.pages > 1},
+				page
 				{shown.page} of {shown.pages}{/if}
 		</p>
 		{#each shown.rows as { id, place } (id)}
@@ -99,8 +102,10 @@
 							type="button"
 							onclick={() => {
 								forgetPlace(id);
-							}}>Forget</button
+							}}
 						>
+							Forget
+						</button>
 					</p>
 				</article>
 			{:else}

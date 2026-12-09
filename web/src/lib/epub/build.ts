@@ -310,7 +310,10 @@ function prefacePage({ prefix, work }: WorkPages, sanitize: Sanitize): BookPage 
 	if (revised !== undefined && work.revised_on !== undefined) {
 		stats.push(`${revised}: ${work.revised_on}`);
 	}
-	stats.push(`Words: ${count.format(work.words)}`, `Chapters: ${chapterCount(work.chapters_posted, work.chapters_expected)}`);
+	stats.push(
+		`Words: ${count.format(work.words)}`,
+		`Chapters: ${chapterCount(work.chapters_posted, work.chapters_expected)}`
+	);
 	item('Stats:', stats.join(' '));
 
 	const hasEndNotes = work.end_notes_html !== undefined;
@@ -365,7 +368,9 @@ function chapterPage({ prefix, work }: WorkPages, c: Chapter, chaptered: boolean
 		p.el('div', { class: 'meta', id: endNotesId }, ...p.labelled('Chapter End Notes', c.end_notes_html));
 	const chapters = p.el('div', { id: 'chapters', class: 'userstuff' });
 	if (!chaptered) {
-		chapters.append(...present([p.el('h2', { class: 'toc-heading' }, title), p.userstuff('div', c.body_html), endNotes]));
+		chapters.append(
+			...present([p.el('h2', { class: 'toc-heading' }, title), p.userstuff('div', c.body_html), endNotes])
+		);
 	} else {
 		chapters.append(
 			...present([
@@ -400,7 +405,11 @@ function afterwordPage({ prefix, work }: WorkPages, sanitize: Sanitize): BookPag
 			{ id: 'afterword' },
 			p.el('h2', { class: 'toc-heading' }, 'Afterword'),
 			work.end_notes_html !== undefined &&
-				p.el('div', { class: 'meta' }, p.el('div', { id: 'endnotes' }, ...p.labelled('End Notes', work.end_notes_html))),
+				p.el(
+					'div',
+					{ class: 'meta' },
+					p.el('div', { id: 'endnotes' }, ...p.labelled('End Notes', work.end_notes_html))
+				),
 			p.el(
 				'p',
 				{ class: 'message' },
@@ -575,7 +584,9 @@ function packageDocument(
 		el('item', { id: 'nav', href: 'nav.xhtml', 'media-type': 'application/xhtml+xml', properties: 'nav' }),
 		el('item', { id: 'ncx', href: 'toc.ncx', 'media-type': 'application/x-dtbncx+xml' }),
 		el('item', { id: 'style', href: 'style.css', 'media-type': 'text/css' }),
-		...pages.map((pg, i) => el('item', { id: `page-${String(i + 1)}`, href: pg.name, 'media-type': 'application/xhtml+xml' })),
+		...pages.map((pg, i) =>
+			el('item', { id: `page-${String(i + 1)}`, href: pg.name, 'media-type': 'application/xhtml+xml' })
+		),
 		...[...used].map((sha) => {
 			const img = images.get(sha);
 			if (img === undefined) {
@@ -793,7 +804,12 @@ function placeParts(book: SeriesBook, images: ImageUse): PlacedPart[] {
 		names.add(file);
 		const title = name === '' ? 'A part' : name;
 		const pg = missingPage(book.series, part, file, title);
-		return { part, href: file, pages: [pg], toc: { title: `${title} (${missingNote(part)})`, href: file, children: [] } };
+		return {
+			part,
+			href: file,
+			pages: [pg],
+			toc: { title: `${title} (${missingNote(part)})`, href: file, children: [] }
+		};
 	});
 }
 
@@ -825,14 +841,7 @@ function seriesPreface(series: Series, parts: readonly PlacedPart[], sanitize: S
 	const list = p.el('ul', { class: 'parts' });
 	for (const { part, href } of parts) {
 		const link = p.el('a', { href }, partName(part.position, part.work?.title) || 'A part');
-		list.append(
-			p.el(
-				'li',
-				{},
-				link,
-				part.kind === 'work' ? ` by ${byline(part.work)}` : ` (${missingNote(part)})`
-			)
-		);
+		list.append(p.el('li', {}, link, part.kind === 'work' ? ` by ${byline(part.work)}` : ` (${missingNote(part)})`));
 	}
 
 	p.add(

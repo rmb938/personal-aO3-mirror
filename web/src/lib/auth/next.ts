@@ -23,7 +23,12 @@ export function safeNext(raw: string | null, origin: string): string {
 	} catch {
 		return '/';
 	}
-	if (url.origin !== origin || url.pathname === '/login' || url.pathname === '/api' || url.pathname.startsWith('/api/')) {
+	if (
+		url.origin !== origin ||
+		url.pathname === '/login' ||
+		url.pathname === '/api' ||
+		url.pathname.startsWith('/api/')
+	) {
 		return '/';
 	}
 	return url.pathname + url.search + url.hash;

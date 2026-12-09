@@ -82,9 +82,7 @@ describe('describeFailure', () => {
 	});
 
 	it('falls back on the status when the body is no problem', () => {
-		expect(describeFailure(failure(502, undefined), '').text).toBe(
-			'Something went wrong (HTTP 502). Try again.'
-		);
+		expect(describeFailure(failure(502, undefined), '').text).toBe('Something went wrong (HTTP 502). Try again.');
 	});
 });
 

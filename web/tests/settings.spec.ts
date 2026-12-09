@@ -151,7 +151,9 @@ test('reset to defaults puts every setting back', async ({ page, server }) => {
 
 test('the boot script is a content-hashed immutable asset', async ({ page }) => {
 	const res = await page.request.get('/');
-	const src = /<script src="(\/_app\/immutable\/settings-boot\.[0-9a-f]{16}\.js)"><\/script>/.exec(await res.text())?.[1];
+	const src = /<script src="(\/_app\/immutable\/settings-boot\.[0-9a-f]{16}\.js)"><\/script>/.exec(
+		await res.text()
+	)?.[1];
 	expect(src).toBeDefined();
 	const boot = await page.request.get(src ?? '');
 	expect(boot.status()).toBe(200);

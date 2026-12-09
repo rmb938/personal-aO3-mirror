@@ -44,9 +44,14 @@
 	<section class="chapter" id="chapter-{p}" aria-labelledby="chapter-{p}-heading">
 		<div class="chapter preface group">
 			<h2 class="title" id="chapter-{p}-heading">
-				<a href={resolve('/(app)/works/[id=id]/chapters/[position=position]', { id: workId, position: chapter.position })}
-					>Chapter {p}</a
-				>{#if title !== ''}: {title}{/if}
+				<a
+					href={resolve('/(app)/works/[id=id]/chapters/[position=position]', {
+						id: workId,
+						position: chapter.position
+					})}
+				>
+					Chapter {p}
+				</a>{#if title !== ''}: {title}{/if}
 			</h2>
 			{#if chapter.summary_html !== undefined}
 				<section class="summary module" aria-labelledby="chapter-{p}-summary">
@@ -62,9 +67,9 @@
 					{/if}
 					{#if chapter.end_notes_html !== undefined}
 						<p class="jump">
-							(See the end of the chapter for <a href="#{endNotesId}"
-								>{chapter.notes_html === undefined ? 'notes' : 'more notes'}</a
-							>.)
+							(See the end of the chapter for <a href="#{endNotesId}">
+								{chapter.notes_html === undefined ? 'notes' : 'more notes'}
+							</a>.)
 						</p>
 					{/if}
 				</section>

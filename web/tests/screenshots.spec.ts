@@ -90,7 +90,10 @@ test('login and account pages', async ({ page, server }) => {
 	await shoot(page, 'work-epub-saved', actions);
 	// The series' EPUB, from the work's metadata box (the book itself: epub.spec.ts).
 	const series = page.locator('dl.meta li').filter({ hasText: 'Fixture Series Partial' });
-	await Promise.all([page.waitForEvent('download'), series.getByRole('button', { name: 'Download series EPUB' }).click()]);
+	await Promise.all([
+		page.waitForEvent('download'),
+		series.getByRole('button', { name: 'Download series EPUB' }).click()
+	]);
 	await expect(series.getByText('EPUB saved.')).toBeVisible();
 	await shoot(page, 'work-series-epub-saved', page.locator('dl.meta'));
 

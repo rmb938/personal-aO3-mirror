@@ -11,11 +11,69 @@
 
 /** Elements kept (ARCHIVE `elements`). Any other element is removed and its content kept. */
 export const allowedElements: readonly string[] = [
-	'a', 'abbr', 'acronym', 'address', 'b', 'big', 'blockquote', 'br', 'caption', 'center', 'cite',
-	'code', 'col', 'colgroup', 'details', 'figcaption', 'figure', 'dd', 'del', 'dfn', 'div', 'dl',
-	'dt', 'em', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'i', 'img', 'ins', 'kbd', 'li', 'ol', 'p',
-	'pre', 'q', 'rp', 'rt', 'ruby', 's', 'samp', 'small', 'span', 'strike', 'strong', 'sub',
-	'summary', 'sup', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'tt', 'u', 'ul', 'var'
+	'a',
+	'abbr',
+	'acronym',
+	'address',
+	'b',
+	'big',
+	'blockquote',
+	'br',
+	'caption',
+	'center',
+	'cite',
+	'code',
+	'col',
+	'colgroup',
+	'details',
+	'figcaption',
+	'figure',
+	'dd',
+	'del',
+	'dfn',
+	'div',
+	'dl',
+	'dt',
+	'em',
+	'h1',
+	'h2',
+	'h3',
+	'h4',
+	'h5',
+	'h6',
+	'hr',
+	'i',
+	'img',
+	'ins',
+	'kbd',
+	'li',
+	'ol',
+	'p',
+	'pre',
+	'q',
+	'rp',
+	'rt',
+	'ruby',
+	's',
+	'samp',
+	'small',
+	'span',
+	'strike',
+	'strong',
+	'sub',
+	'summary',
+	'sup',
+	'table',
+	'tbody',
+	'td',
+	'tfoot',
+	'th',
+	'thead',
+	'tr',
+	'tt',
+	'u',
+	'ul',
+	'var'
 ];
 
 /** Attributes any kept element may have (ARCHIVE `attributes.all`, plus CSS_ALLOWED's class). */
@@ -55,7 +113,16 @@ export const urlSchemes: Readonly<Record<string, Readonly<Record<string, readonl
  * this stays true if DOMPurify's list changes.
  */
 export const removedWithContent: readonly string[] = [
-	'iframe', 'math', 'noembed', 'noframes', 'noscript', 'plaintext', 'script', 'style', 'svg', 'xmp'
+	'iframe',
+	'math',
+	'noembed',
+	'noframes',
+	'noscript',
+	'plaintext',
+	'script',
+	'style',
+	'svg',
+	'xmp'
 ];
 
 /** A class name AO3 keeps (UserClassSanitizer#valid_class?): a letter, then 1+ word chars or dashes. */

@@ -38,9 +38,7 @@ describe('groupTags', () => {
 
 	it('puts a type it does not know with the other tags', () => {
 		const groups = groupTags([tag(1, 'Unknown'), tag(2, 'Brand New' as TagType)]);
-		expect(groups.map((g) => [g.type, g.label, g.tags.map((t) => t.id)])).toEqual([
-			['Unknown', 'Other Tags', [1, 2]]
-		]);
+		expect(groups.map((g) => [g.type, g.label, g.tags.map((t) => t.id)])).toEqual([['Unknown', 'Other Tags', [1, 2]]]);
 	});
 
 	it('has no groups for no tags', () => {

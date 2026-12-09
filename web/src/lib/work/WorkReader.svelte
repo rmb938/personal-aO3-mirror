@@ -319,12 +319,12 @@
 								<WorkHtml as="blockquote" html={work.notes_html} {images} />
 							{/if}
 							{#if work.end_notes_html !== undefined}
+								<!-- eslint-disable svelte/no-navigation-without-resolve -- resolved above, or a fragment -->
 								<p class="jump">
-									<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above, or a fragment -->
-									(See the end of the work for <a href={endNotesHref}
-										>{work.notes_html === undefined ? 'notes' : 'more notes'}</a
-									>.)
+									(See the end of the work for
+									<a href={endNotesHref}>{work.notes_html === undefined ? 'notes' : 'more notes'}</a>.)
 								</p>
+								<!-- eslint-enable svelte/no-navigation-without-resolve -->
 							{/if}
 						</section>
 					{/if}

@@ -26,7 +26,11 @@ export function recoveryCode(account: Account, index: number): string {
 	return code;
 }
 
-export async function enterSecondFactor(page: Page, account: Account, factor: Factor | { code: string }): Promise<void> {
+export async function enterSecondFactor(
+	page: Page,
+	account: Account,
+	factor: Factor | { code: string }
+): Promise<void> {
 	if ('totp' in factor) {
 		await page.getByLabel('Code from your authenticator app').fill(totp(account.totp_secret));
 	} else {

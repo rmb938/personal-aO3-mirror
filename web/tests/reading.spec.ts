@@ -83,7 +83,9 @@ test('lists saved places newest first, keeping a missing work in its row', async
 	await missing.getByRole('button', { name: 'Forget' }).click();
 	await expect(missing).toHaveCount(0);
 	expect(await rowIds(page)).toEqual([first, second]);
-	const stored = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('ao3mirror.places') ?? '{}') as object));
+	const stored = await page.evaluate(() =>
+		Object.keys(JSON.parse(localStorage.getItem('ao3mirror.places') ?? '{}') as object)
+	);
 	expect(stored.map(Number).sort(byNumber)).toEqual([first, second].sort(byNumber));
 	expect(asked).toHaveLength(1);
 	expect(seen).toEqual([]);

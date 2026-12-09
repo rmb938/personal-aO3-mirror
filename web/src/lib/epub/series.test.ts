@@ -49,7 +49,13 @@ function blurb(id: number, position: number | undefined, blurbOnly = false): Wor
 describe('seriesSlots', () => {
 	it('puts fetched works and missing parts in part order, unnumbered works last', () => {
 		// As listSeriesWorks lists them: by part number, unknown last.
-		const blurbs = [blurb(101, 1), blurb(103, 3), blurb(105, 5, true), blurb(108, undefined), blurb(107, undefined, true)];
+		const blurbs = [
+			blurb(101, 1),
+			blurb(103, 3),
+			blurb(105, 5, true),
+			blurb(108, undefined),
+			blurb(107, undefined, true)
+		];
 		expect(seriesSlots(series([2, 4, 5, 6]), blurbs)).toEqual([
 			{ kind: 'work', position: 1, id: 101 },
 			{ kind: 'missing', position: 2, work: undefined },
