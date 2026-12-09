@@ -1,7 +1,7 @@
 <!--
 	One work in a listing, like AO3's blurb: title (a link to the work page) and byline, the
 	fandoms, the tags (AO3's blurb_tag_block: warnings in bold, relationships, characters,
-	additional tags), the summary and a line of stats. A blurb has no images (the listing doesn't send the
+	additional tags; each links to its tag page), the summary and a line of stats. A blurb has no images (the listing doesn't send the
 	work's image list), so its summary's images are left out.
 -->
 <script lang="ts">
@@ -57,7 +57,7 @@
 	{#if fandoms.length > 0}
 		<ul class="fandoms" aria-label="Fandoms">
 			{#each fandoms as t (t.id)}
-				<li>{t.name}</li>
+				<li><a class="tag-link" href={resolve('/(app)/tags/[id=id]', { id: t.id })}>{t.name}</a></li>
 			{/each}
 		</ul>
 	{/if}
@@ -65,7 +65,7 @@
 		<ul class="tags" aria-label="Tags">
 			{#each tags as t (t.id)}
 				<li class:warning={t.type === 'ArchiveWarning'} class:relationship={t.type === 'Relationship'}>
-					<span>{t.name}</span>
+					<a class="tag-link" href={resolve('/(app)/tags/[id=id]', { id: t.id })}>{t.name}</a>
 				</li>
 			{/each}
 		</ul>
@@ -142,8 +142,9 @@
 		font-weight: bold;
 	}
 
-	/* AO3 sets relationships apart with a grey background (li.relationships a). */
-	.tags .relationship span {
+	/* AO3 sets relationships apart with a grey background (li.relationships a), until the
+	   tag link's hover or focus colour takes its place (app.css). */
+	.tags .relationship a:not(:hover, :focus-visible) {
 		background: var(--color-highlight);
 	}
 

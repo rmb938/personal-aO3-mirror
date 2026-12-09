@@ -54,6 +54,8 @@ export interface Server {
 	links: Record<LinkKey, string>;
 	works: number[];
 	series: number[];
+	/** The IDs of the tags the browse tests open, by (fixture) tag name. */
+	tags: Record<string, number>;
 }
 
 function server(): Server {

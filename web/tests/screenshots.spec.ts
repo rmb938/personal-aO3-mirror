@@ -30,12 +30,16 @@ const viewports = {
 // The UI follows the system's color scheme (app.css), so each shot is taken in both.
 const schemes = ['light', 'dark'] as const;
 
-/** Saves `name` at each viewport in each color scheme: the whole page, or just `part` of it. */
-async function shoot(page: Page, name: string, part?: Locator): Promise<void> {
+/**
+ * Saves `name` at each viewport in each color scheme: the whole page, or just `part` of it.
+ * `prepare` runs before each shot, for a state a resize can undo (a hover).
+ */
+async function shoot(page: Page, name: string, part?: Locator, prepare?: () => Promise<void>): Promise<void> {
 	for (const [viewport, size] of Object.entries(viewports)) {
 		await page.setViewportSize(size);
 		for (const colorScheme of schemes) {
 			await page.emulateMedia({ colorScheme });
+			await prepare?.();
 			const path = `${dir}${name}-${viewport}-${colorScheme}.png`;
 			await (part === undefined ? page.screenshot({ path, fullPage: true }) : part.screenshot({ path }));
 		}
@@ -101,6 +105,18 @@ test('login and account pages', async ({ page, server }) => {
 	]);
 	await expect(seriesActions.getByText('EPUB saved.')).toBeVisible();
 	await shoot(page, 'series-epub-saved', seriesActions);
+	await page.goBack();
+	// A tag's page, from the metadata box: its related tags, then its works.
+	await page.locator('dl.meta').getByRole('link', { name: 'Fixture Fandom' }).click();
+	await expect(page.getByRole('heading', { name: 'Fixture Fandom', level: 1 })).toBeVisible();
+	await expect(page.getByText('4 works')).toBeVisible();
+	await shoot(page, 'tag');
+	// A blurb's tags with one under the pointer (the relationship, whose grey it replaces).
+	const blurbTags = page.getByRole('article', { name: 'Fixture Work Chaptered' }).getByRole('list', { name: 'Tags' });
+	await shoot(page, 'tag-link-hover', blurbTags, async () => {
+		await blurbTags.getByRole('link', { name: 'Fixture Character A/Fixture Character B' }).hover();
+	});
+	await page.mouse.move(0, 0);
 	await page.goBack();
 
 	// The entire work: every chapter, and the work's end notes after them.

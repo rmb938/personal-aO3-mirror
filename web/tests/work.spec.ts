@@ -72,8 +72,16 @@ test('the home page lists the works, newest first, and links to them', async ({ 
 	await expect(tags.first()).toHaveCSS('font-weight', '700');
 	await expect(tags.nth(1)).toHaveCSS('font-weight', '400');
 	// Relationships get AO3's grey background (#eee in light mode); other tags none.
-	await expect(tags.nth(1).locator('span')).toHaveCSS('background-color', 'rgb(238, 238, 238)');
-	await expect(tags.nth(2).locator('span')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+	await expect(tags.nth(1).getByRole('link')).toHaveCSS('background-color', 'rgb(238, 238, 238)');
+	await expect(tags.nth(2).getByRole('link')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+	// Tag links are in the text colour; the one under the pointer gets the accent behind it,
+	// in place of a relationship's grey (app.css a.tag-link).
+	const relationship = tags.nth(1).getByRole('link');
+	await expect(relationship).toHaveCSS('color', 'rgb(31, 31, 31)');
+	await relationship.hover();
+	await expect(relationship).toHaveCSS('background-color', 'rgb(153, 0, 0)');
+	await expect(relationship).toHaveCSS('color', 'rgb(255, 255, 255)');
+	await page.mouse.move(0, 0);
 	await expect(blurb.getByText('Chapters: 3/4')).toBeVisible();
 	await expect(blurb.getByText('Words: 4,200')).toBeVisible();
 
