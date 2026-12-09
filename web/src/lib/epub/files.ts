@@ -46,9 +46,9 @@ const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 /**
  * The name an EPUB is saved under: the title, without characters file systems refuse or treat
- * specially, and `work-<id>` when nothing is left.
+ * specially, and `fallback` (`work-<id>`, `series-<id>`) when nothing is left.
  */
-export function epubFilename(title: string, workId: number): string {
+export function epubFilename(title: string, fallback: string): string {
 	const cleaned = title
 		// eslint-disable-next-line no-control-regex -- control characters are what it removes
 		.replace(/[\u0000-\u001f\u007f<>:"/\\|?*]/g, ' ')
@@ -58,5 +58,5 @@ export function epubFilename(title: string, workId: number): string {
 		.slice(0, maxStem)
 		.join('')
 		.replace(/^[.\s]+|[.\s]+$/g, '');
-	return `${stem === '' ? `work-${String(workId)}` : stem}.epub`;
+	return `${stem === '' ? fallback : stem}.epub`;
 }

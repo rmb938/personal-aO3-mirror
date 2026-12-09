@@ -30,25 +30,25 @@ describe('rasterType', () => {
 
 describe('epubFilename', () => {
 	it('is the title', () => {
-		expect(epubFilename('Fixture Title 1', 7)).toBe('Fixture Title 1.epub');
+		expect(epubFilename('Fixture Title 1', 'work-7')).toBe('Fixture Title 1.epub');
 	});
 
 	it('drops characters file systems refuse', () => {
-		expect(epubFilename('a/b\\c:d*e?f"g<h>i|j\u0000k\nl', 7)).toBe('a b c d e f g h i j k l.epub');
+		expect(epubFilename('a/b\\c:d*e?f"g<h>i|j\u0000k\nl', 'work-7')).toBe('a b c d e f g h i j k l.epub');
 	});
 
 	it('trims dots and spaces at the ends and collapses runs of space', () => {
-		expect(epubFilename('  ..lorem   ipsum..  ', 7)).toBe('lorem ipsum.epub');
+		expect(epubFilename('  ..lorem   ipsum..  ', 'work-7')).toBe('lorem ipsum.epub');
 	});
 
-	it('falls back to the work ID', () => {
-		expect(epubFilename(' ?? ', 42)).toBe('work-42.epub');
-		expect(epubFilename('...', 42)).toBe('work-42.epub');
+	it('falls back to the name given', () => {
+		expect(epubFilename(' ?? ', 'series-42')).toBe('series-42.epub');
+		expect(epubFilename('...', 'work-42')).toBe('work-42.epub');
 	});
 
 	it('caps the length in graphemes, never cutting one in half', () => {
 		const family = '👩‍👩‍👧'; // one grapheme of five code points
-		const name = epubFilename(family.repeat(maxStem + 20), 7);
+		const name = epubFilename(family.repeat(maxStem + 20), 'work-7');
 		expect(name).toBe(`${family.repeat(maxStem)}.epub`);
 	});
 });
