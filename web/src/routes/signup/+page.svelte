@@ -15,7 +15,8 @@
 	import RecoveryCodes from '#lib/auth/RecoveryCodes.svelte';
 	import TotpSetup from '#lib/auth/TotpSetup.svelte';
 
-	const unusableInvite = "This invite link can't be used: it has expired, was used already or was revoked. Ask for a new one.";
+	const unusableInvite =
+		"This invite link can't be used: it has expired, was used already or was revoked. Ask for a new one.";
 
 	let link = $derived(readLink(page.url.hash, 'signup'));
 
@@ -190,8 +191,10 @@
 				class="link"
 				onclick={() => {
 					startOver();
-				}}>Start over</button
+				}}
 			>
+				Start over
+			</button>
 		</div>
 	{/if}
 

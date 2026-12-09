@@ -48,8 +48,10 @@
 				type="button"
 				onclick={() => {
 					forgetPlace(work.id);
-				}}>Forget</button
+				}}
 			>
+				Forget
+			</button>
 		</p>
 	{/if}
 	{#if fandoms.length > 0}

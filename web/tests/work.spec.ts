@@ -39,7 +39,9 @@ function chapterPath(work: number, position: number): string {
 
 /** A failed request, as the browser logs it. */
 function failedLoad(status: number): string {
-	return expect.stringMatching(new RegExp(`^console error: Failed to load resource: .* ${String(status)}`)) as unknown as string;
+	return expect.stringMatching(
+		new RegExp(`^console error: Failed to load resource: .* ${String(status)}`)
+	) as unknown as string;
 }
 
 test('the home page lists the works, newest first, and links to them', async ({ page, server }) => {
@@ -184,7 +186,10 @@ test('reading chapter by chapter', async ({ page, server }) => {
 	await nav.getByText('Chapter Index').click();
 	const index = nav.locator('ol').getByRole('listitem');
 	await expect(index).toHaveText(['Chapter 1: Fixture Chapter One', 'Chapter 2: Fixture Chapter Two', 'Chapter 3']);
-	await expect(nav.getByRole('link', { name: 'Chapter 1: Fixture Chapter One' })).toHaveAttribute('aria-current', 'page');
+	await expect(nav.getByRole('link', { name: 'Chapter 1: Fixture Chapter One' })).toHaveAttribute(
+		'aria-current',
+		'page'
+	);
 
 	// Chapter 2: no summary or notes of the work's, and its notes point to its end notes.
 	await end.getByRole('link', { name: 'Next Chapter →' }).click();
@@ -230,7 +235,10 @@ test('reading the entire work', async ({ page, server }) => {
 		'Chapter 3'
 	]);
 	await expect(region(page, 'Summary')).toBeVisible();
-	await expect(region(page, 'Notes').getByRole('link', { name: 'more notes' })).toHaveAttribute('href', '#work_endnotes');
+	await expect(region(page, 'Notes').getByRole('link', { name: 'more notes' })).toHaveAttribute(
+		'href',
+		'#work_endnotes'
+	);
 	await expect(region(page, 'End Notes')).toContainText('Fixture work end notes.');
 	await expect(region(page, 'Chapter End Notes')).toContainText('Fixture chapter end notes.');
 
@@ -286,7 +294,21 @@ test('a work too large to show at once is read a chapter at a time', async ({ pa
  */
 async function foreignClasses(page: Page): Promise<string[]> {
 	return page.evaluate(() => {
-		const ao3 = new Set(['preface', 'group', 'title', 'heading', 'byline', 'summary', 'notes', 'module', 'jump', 'chapter', 'userstuff', 'end', 'afterword']);
+		const ao3 = new Set([
+			'preface',
+			'group',
+			'title',
+			'heading',
+			'byline',
+			'summary',
+			'notes',
+			'module',
+			'jump',
+			'chapter',
+			'userstuff',
+			'end',
+			'afterword'
+		]);
 		const out = new Set<string>();
 		for (const el of document.querySelectorAll('#workskin, #workskin *')) {
 			if ((el.parentElement?.closest('.userstuff') ?? null) !== null) {
@@ -333,11 +355,17 @@ test("a work's skin styles its text, and can be hidden", async ({ page, server }
 	expect(await page.evaluate(() => document.adoptedStyleSheets.length)).toBe(0);
 
 	// It stays hidden while the work is open, chapter to chapter.
-	await page.getByRole('navigation', { name: 'Chapters', exact: true }).getByRole('link', { name: 'Next Chapter →' }).click();
+	await page
+		.getByRole('navigation', { name: 'Chapters', exact: true })
+		.getByRole('link', { name: 'Next Chapter →' })
+		.click();
 	await expect(region(page, 'Chapter 2: Fixture Chapter Two')).toBeVisible();
 	const show = page.getByRole('button', { name: "Show Creator's Style" });
 	await expect(show).toBeVisible();
-	await page.getByRole('navigation', { name: 'Chapters', exact: true }).getByRole('link', { name: '← Previous Chapter' }).click();
+	await page
+		.getByRole('navigation', { name: 'Chapters', exact: true })
+		.getByRole('link', { name: '← Previous Chapter' })
+		.click();
 	await expect(skinned).toHaveCSS('font-weight', '400');
 	await show.click();
 	await expect(skinned).toHaveCSS('color', 'rgb(138, 43, 226)');
@@ -399,7 +427,10 @@ test("a hostile work's payloads don't run", async ({ page, server }) => {
 
 	// Chapter 2's text carries the rest: a script, a handler, a javascript: link, a frame and
 	// an inline style.
-	await page.getByRole('navigation', { name: 'Chapters', exact: true }).getByRole('link', { name: 'Next Chapter →' }).click();
+	await page
+		.getByRole('navigation', { name: 'Chapters', exact: true })
+		.getByRole('link', { name: 'Next Chapter →' })
+		.click();
 	const payloads = region(page, 'Chapter 2: Fixture Chapter Payloads');
 	await expect(payloads).toContainText('Fixture overlay attempt');
 	await expect(payloads.locator('script, iframe, [style], [onerror]')).toHaveCount(0);

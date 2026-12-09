@@ -104,11 +104,33 @@ describe('sanitizeSkin', () => {
 
 	it('only reaches elements inside the scope', () => {
 		const selectors = [
-			'*', 'html', 'body', ':root', 'p', '.outside', '.frame', 'div', 'body > *',
-			'#workskin ~ *', '#workskin + *', `.${skinScopeClass} ~ *`, `.${skinScopeClass} + *`,
-			':scope ~ *', ':scope + *', '& ~ *', '& + *', ':scope ~ .outside', 'body:has(#workskin) .outside',
-			':not(#workskin) .outside', ':is(body) .outside', ':where(*)', 'html:has(.chat) body',
-			'.frame:has(:scope)', ':has(~ .frame)', '.outside:has(+ .frame)', '.frame ~ .outside'
+			'*',
+			'html',
+			'body',
+			':root',
+			'p',
+			'.outside',
+			'.frame',
+			'div',
+			'body > *',
+			'#workskin ~ *',
+			'#workskin + *',
+			`.${skinScopeClass} ~ *`,
+			`.${skinScopeClass} + *`,
+			':scope ~ *',
+			':scope + *',
+			'& ~ *',
+			'& + *',
+			':scope ~ .outside',
+			'body:has(#workskin) .outside',
+			':not(#workskin) .outside',
+			':is(body) .outside',
+			':where(*)',
+			'html:has(.chat) body',
+			'.frame:has(:scope)',
+			':has(~ .frame)',
+			'.outside:has(+ .frame)',
+			'.frame ~ .outside'
 		];
 		for (const sel of selectors) {
 			apply(`${sel} { color: red; background-color: red; }`);
@@ -152,7 +174,7 @@ describe('sanitizeSkin', () => {
 			'@import url(https://evil.example/a.css);',
 			'@import "https://evil.example/b.css" screen;',
 			'@namespace svg url(http://www.w3.org/2000/svg);',
-			"@font-face { font-family: x; src: url(https://evil.example/f.woff2); }",
+			'@font-face { font-family: x; src: url(https://evil.example/f.woff2); }',
 			'@media screen { #workskin p { color: red; } }',
 			'@supports (color: red) { #workskin p { color: red; } }',
 			'@container (min-width: 1px) { #workskin p { color: red; } }',
@@ -203,9 +225,19 @@ describe('sanitizeSkin', () => {
 				'-webkit-box-shadow: 1px 1px red; }'
 		);
 		for (const p of [
-			'border-top-left-radius', 'margin-left', 'text-decoration-line', 'overflow-x', 'flex-grow',
-			'column-gap', 'list-style-type', 'transition-duration', 'outline-color', 'position',
-			'top', 'z-index', 'box-shadow'
+			'border-top-left-radius',
+			'margin-left',
+			'text-decoration-line',
+			'overflow-x',
+			'flex-grow',
+			'column-gap',
+			'list-style-type',
+			'transition-duration',
+			'outline-color',
+			'position',
+			'top',
+			'z-index',
+			'box-shadow'
 		]) {
 			expect(r, p).toContain(`${p}:`);
 		}
@@ -237,8 +269,20 @@ describe('sanitizeSkin', () => {
 			'transition-timing-function: cubic-bezier(0.1, 0.2, 0.3, 0.4); clip: rect(1px, 2px, 3px, 4px); }';
 		const [r] = rules(css);
 		// The browser writes hsl() back as rgb().
-		for (const v of ['rgb(', 'oklch(', 'color-mix(', 'lab(', 'calc(', 'clamp(', 'linear-gradient(',
-			'matrix(', 'blur(', 'drop-shadow(', 'cubic-bezier(', 'rect(']) {
+		for (const v of [
+			'rgb(',
+			'oklch(',
+			'color-mix(',
+			'lab(',
+			'calc(',
+			'clamp(',
+			'linear-gradient(',
+			'matrix(',
+			'blur(',
+			'drop-shadow(',
+			'cubic-bezier(',
+			'rect('
+		]) {
 			expect(r, v).toContain(v);
 		}
 	});
@@ -319,7 +363,8 @@ describe('sanitizeSkin refuses CSS-injection payloads', () => {
 		'& ~ .outside, :scope + .outside { visibility: hidden; color: red; }'
 	];
 
-	const loads = /\b(?:url|image-set|image|cross-fade|element|paint|src|attr|env|var|expression|local)\(|@|-moz-binding|behavior|javascript:/i;
+	const loads =
+		/\b(?:url|image-set|image|cross-fade|element|paint|src|attr|env|var|expression|local)\(|@|-moz-binding|behavior|javascript:/i;
 
 	for (const css of payloads) {
 		it(css, () => {

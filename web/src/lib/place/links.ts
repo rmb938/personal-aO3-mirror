@@ -9,7 +9,10 @@ import { percentThrough, type Place, resumeParam } from './places.ts';
 /** The Continue link: the place's view, with ?resume so the reader scrolls to it. */
 export function continueHref(workId: number, place: Place): string {
 	if (place.view === 'chapter') {
-		const chapter = resolve('/(app)/works/[id=id]/chapters/[position=position]', { id: workId, position: place.position });
+		const chapter = resolve('/(app)/works/[id=id]/chapters/[position=position]', {
+			id: workId,
+			position: place.position
+		});
 		return `${chapter}?${resumeParam}=1`;
 	}
 	// The entire work (a one-shot's only view, where view_full_work changes nothing).

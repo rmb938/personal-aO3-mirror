@@ -115,7 +115,11 @@ describe('apiFetch', () => {
 
 	it('parses a +json success', async () => {
 		new FakeAPI(
-			() => new Response('{"a":1}', { status: 200, headers: { 'Content-Type': 'application/merge-patch+json; charset=utf-8' } })
+			() =>
+				new Response('{"a":1}', {
+					status: 200,
+					headers: { 'Content-Type': 'application/merge-patch+json; charset=utf-8' }
+				})
 		);
 		expect((await apiFetch<Got>('/x', {})).data).toEqual({ a: 1 });
 	});

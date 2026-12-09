@@ -21,8 +21,10 @@
 				type="button"
 				onclick={() => {
 					forgetPlace(workId);
-				}}>Forget my place</button
+				}}
 			>
+				Forget my place
+			</button>
 		</p>
 	</section>
 {/if}

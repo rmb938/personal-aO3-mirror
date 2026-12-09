@@ -185,8 +185,10 @@
 				class="link"
 				onclick={() => {
 					startOver();
-				}}>Start over</button
+				}}
 			>
+				Start over
+			</button>
 		</div>
 	{/if}
 

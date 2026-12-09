@@ -99,11 +99,7 @@ export function seriesGap(s: WorkSeries): string | undefined {
  * one chapter, "Updated" for one in progress. Nothing when it is the published date (a
  * one-shot) or unknown.
  */
-export function revisedLabel(w: {
-	published_on?: string;
-	revised_on?: string;
-	complete: boolean;
-}): string | undefined {
+export function revisedLabel(w: { published_on?: string; revised_on?: string; complete: boolean }): string | undefined {
 	if (w.revised_on === undefined || w.revised_on === w.published_on) {
 		return undefined;
 	}

@@ -76,8 +76,10 @@
 						<!-- eslint-disable svelte/no-navigation-without-resolve -- a fragment, or chapterHref resolves -->
 						<a
 							href={view.kind === 'full' ? `#chapter-${String(c.position)}` : chapterHref(c.position)}
-							aria-current={c.position === current ? 'page' : undefined}>{chapterHeading(c)}</a
+							aria-current={c.position === current ? 'page' : undefined}
 						>
+							{chapterHeading(c)}
+						</a>
 						<!-- eslint-enable svelte/no-navigation-without-resolve -->
 					</li>
 				{/each}

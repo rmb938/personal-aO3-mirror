@@ -27,7 +27,9 @@ async function signedIn(page: Page, server: Server, code: number): Promise<strin
 
 /** A failed request, as the browser logs it. */
 function failedLoad(status: number): string {
-	return expect.stringMatching(new RegExp(`^console error: Failed to load resource: .* ${String(status)}`)) as unknown as string;
+	return expect.stringMatching(
+		new RegExp(`^console error: Failed to load resource: .* ${String(status)}`)
+	) as unknown as string;
 }
 
 interface Epub {
@@ -37,7 +39,10 @@ interface Epub {
 
 /** Clicks the button (Download EPUB, or Try again) and reads the EPUB it saves. */
 async function download(page: Page, button = 'Download EPUB'): Promise<Epub> {
-	const [saved] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: button }).click()]);
+	const [saved] = await Promise.all([
+		page.waitForEvent('download'),
+		page.getByRole('button', { name: button }).click()
+	]);
 	const zip = new Uint8Array(await readFile(await saved.path()));
 	await expect(page.getByText('EPUB saved.')).toBeVisible();
 	return { name: saved.suggestedFilename(), files: unzipSync(zip) };

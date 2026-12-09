@@ -45,8 +45,8 @@
 <section class="codes" aria-labelledby="recovery-codes-heading">
 	<h3 id="recovery-codes-heading">Your recovery codes</h3>
 	<p>
-		Save these somewhere safe, such as a password manager. Each one signs you in once if you lose your
-		authenticator app. <strong>They won't be shown again.</strong>
+		Save these somewhere safe, such as a password manager. Each one signs you in once if you lose your authenticator
+		app. <strong>They won't be shown again.</strong>
 	</p>
 	<ol aria-label="Recovery codes">
 		{#each codes as code (code)}

@@ -4,7 +4,15 @@
 
 import { on } from 'svelte/events';
 
-import { type Place, type Places, parsePlaces, serializePlaces, storageKey, withoutPlace, withPlace } from './places.ts';
+import {
+	type Place,
+	type Places,
+	parsePlaces,
+	serializePlaces,
+	storageKey,
+	withoutPlace,
+	withPlace
+} from './places.ts';
 
 /** The stored places, or undefined where storage is missing or blocked (a privacy setting). */
 function stored(): Places | undefined {

@@ -186,7 +186,7 @@ describe('epubFiles', () => {
 		expect(items.find((i) => i.getAttribute('href') === 'nav.xhtml')?.getAttribute('properties')).toBe('nav');
 	});
 
-	it("describes the work as AO3 hands it to ebook-convert", () => {
+	it('describes the work as AO3 hands it to ebook-convert', () => {
 		const doc = opf(epubFiles(book()));
 		const dc = (name: string) => [...doc.getElementsByTagNameNS(dcNS, name)].map((e) => e.textContent);
 		expect(dc('identifier')).toEqual([ao3WorkUrl(1001)]);
@@ -195,7 +195,13 @@ describe('epubFiles', () => {
 		// Download#authors: the bylines, sorted, as one name.
 		expect(dc('creator')).toEqual(['Another Pseud (another_user), fixture_author']);
 		expect(dc('publisher')).toEqual(['Archive of Our Own']);
-		expect(dc('subject')).toEqual(['Fanworks', 'Fixture Rating', 'Fixture Fandom', 'Fixture Freeform', 'Fixture Media']);
+		expect(dc('subject')).toEqual([
+			'Fanworks',
+			'Fixture Rating',
+			'Fixture Fandom',
+			'Fixture Freeform',
+			'Fixture Media'
+		]);
 		expect(dc('description')).toEqual(['Lorem ipsum summary.']);
 		expect(dc('date')).toEqual(['2025-03-04']); // the revised date
 		const attr = (sel: string, name: string) => doc.querySelector(sel)?.getAttribute(name);
@@ -236,7 +242,9 @@ describe('epubFiles', () => {
 		]);
 		const meta = doc.querySelector('#preface > div.meta');
 		expect(meta?.querySelector(':scope > h1')?.textContent).toBe('Fixture Title 1');
-		expect(meta?.querySelector(':scope > div.byline')?.textContent).toBe('by fixture_author, Another Pseud (another_user)');
+		expect(meta?.querySelector(':scope > div.byline')?.textContent).toBe(
+			'by fixture_author, Another Pseud (another_user)'
+		);
 		expect([...(meta?.querySelectorAll(':scope > p') ?? [])].map((p) => p.textContent)).toEqual(['Summary', 'Notes']);
 		expect([...(meta?.querySelectorAll(':scope > blockquote.userstuff') ?? [])].map((b) => b.textContent)).toEqual([
 			'Lorem ipsum summary.',
@@ -283,7 +291,9 @@ describe('epubFiles', () => {
 		expect(notes?.querySelector('p')?.textContent).toBe('End Notes');
 		expect(notes?.querySelector('blockquote.userstuff')?.textContent).toBe('Lorem end notes.');
 		const message = doc.querySelector('#afterword > p.message');
-		expect(message?.textContent).toBe('Please drop by the Archive and comment to let the creator know if you enjoyed their work!');
+		expect(message?.textContent).toBe(
+			'Please drop by the Archive and comment to let the creator know if you enjoyed their work!'
+		);
 		expect(message?.querySelector('a')?.getAttribute('href')).toBe(`${ao3WorkUrl(1001)}/comments/new`);
 	});
 
@@ -312,9 +322,12 @@ describe('epubFiles', () => {
 		const doc = parseXml(text(epubFiles(book()), 'OEBPS/toc.ncx'), 'application/xml');
 		expect(doc.querySelector('meta[name="dtb:uid"]')?.getAttribute('content')).toBe(ao3WorkUrl(1001));
 		const points = [...doc.querySelectorAll('navPoint')];
-		expect(points.map((p) => [p.querySelector('content')?.getAttribute('src'), p.querySelector('navLabel text')?.textContent])).toEqual(
-			contents
-		);
+		expect(
+			points.map((p) => [
+				p.querySelector('content')?.getAttribute('src'),
+				p.querySelector('navLabel text')?.textContent
+			])
+		).toEqual(contents);
 		expect(points.map((p) => p.getAttribute('playOrder'))).toEqual(['1', '2', '3', '4']);
 	});
 
@@ -368,7 +381,8 @@ describe('seriesEpubFiles', () => {
 			{ id: 1, user: 'fixture_author', pseud: 'fixture_author' },
 			{ id: 2, user: 'another_user', pseud: 'Another Pseud' }
 		],
-		summary_html: '<p>Lorem series <em>description</em>.</p><p><img src="https://img.example.test/square.png" alt="series image"></p>',
+		summary_html:
+			'<p>Lorem series <em>description</em>.</p><p><img src="https://img.example.test/square.png" alt="series image"></p>',
 		notes_html: '<p>Lorem series notes.</p>',
 		begun_on: '2025-01-02',
 		updated_on: '2025-06-07',
@@ -444,7 +458,9 @@ describe('seriesEpubFiles', () => {
 	it('reads the preface, then each part in order, a page standing in for each missing one', () => {
 		const files = seriesEpubFiles(seriesBook());
 		const doc = opf(files);
-		const byId = new Map([...doc.getElementsByTagNameNS(opfNS, 'item')].map((i) => [i.getAttribute('id'), i.getAttribute('href')]));
+		const byId = new Map(
+			[...doc.getElementsByTagNameNS(opfNS, 'item')].map((i) => [i.getAttribute('id'), i.getAttribute('href')])
+		);
 		const order = [...doc.getElementsByTagNameNS(opfNS, 'itemref')].map((r) => byId.get(r.getAttribute('idref')));
 		expect(order).toEqual(readingOrder);
 	});
@@ -472,16 +488,23 @@ describe('seriesEpubFiles', () => {
 	it("opens with the series' preface, listing its parts and marking the missing ones", () => {
 		const doc = page(seriesEpubFiles(seriesBook()), 'preface.xhtml');
 		const message = doc.querySelector('#preface > p.message');
-		expect(message?.textContent).toBe(`Fixture SeriesPosted originally on the Archive of Our Own at ${ao3SeriesUrl(21)}.`);
+		expect(message?.textContent).toBe(
+			`Fixture SeriesPosted originally on the Archive of Our Own at ${ao3SeriesUrl(21)}.`
+		);
 		const meta = doc.querySelector('#preface > div.meta');
 		expect(meta?.querySelector(':scope > h1')?.textContent).toBe('Fixture Series');
-		expect(meta?.querySelector(':scope > div.byline')?.textContent).toBe('by fixture_author, Another Pseud (another_user)');
+		expect(meta?.querySelector(':scope > div.byline')?.textContent).toBe(
+			'by fixture_author, Another Pseud (another_user)'
+		);
 		expect(pairs(doc)).toEqual([
 			['Series Begun:', '2025-01-02'],
 			['Series Updated:', '2025-06-07'],
 			['Stats:', 'Words: 9,000 Works: 5 Complete: No']
 		]);
-		expect([...(meta?.querySelectorAll(':scope > p') ?? [])].map((p) => p.textContent)).toEqual(['Description', 'Notes']);
+		expect([...(meta?.querySelectorAll(':scope > p') ?? [])].map((p) => p.textContent)).toEqual([
+			'Description',
+			'Notes'
+		]);
 		// The series has no images of its own in the mirror: its image is the note.
 		expect(meta?.querySelector('img')).toBeNull();
 		expect(meta?.querySelector('.ao3m-missing-image')?.textContent).toBe('[Image not mirrored: series image]');
@@ -500,8 +523,12 @@ describe('seriesEpubFiles', () => {
 		const preface = page(files, 'w1001-preface.xhtml');
 		expect(preface.querySelector('#preface > div.meta > h1')?.textContent).toBe('Fixture Title 1');
 		expect(preface.querySelector('.endnote-link a')?.getAttribute('href')).toBe('w1001-afterword.xhtml#endnotes');
-		expect(page(files, 'w1001-chapter-1.xhtml').querySelector('h2.heading')?.textContent).toBe('Chapter 1: Fixture Chapter One');
-		expect(page(files, 'w1003-chapter-1.xhtml').querySelector('#chapters > h2.toc-heading')?.textContent).toBe('Fixture Title 3');
+		expect(page(files, 'w1001-chapter-1.xhtml').querySelector('h2.heading')?.textContent).toBe(
+			'Chapter 1: Fixture Chapter One'
+		);
+		expect(page(files, 'w1003-chapter-1.xhtml').querySelector('#chapters > h2.toc-heading')?.textContent).toBe(
+			'Fixture Title 3'
+		);
 	});
 
 	it('points each missing part to AO3: its work when known, else the series', () => {
@@ -512,15 +539,28 @@ describe('seriesEpubFiles', () => {
 			return [doc.querySelector('h2')?.textContent, doc.querySelector('p.message')?.textContent, links.at(-1)];
 		};
 		expect(gap('part-2.xhtml')).toEqual(['Part 2', "This part isn't in your mirror.", ao3SeriesUrl(21)]);
-		expect(gap('part-4.xhtml')).toEqual(['Part 4: Fixture Title 4', "This part isn't in your mirror.", ao3WorkUrl(1004)]);
-		expect(gap('w1005-missing.xhtml')).toEqual(['Fixture Title 5', "This work's text isn't in your mirror.", ao3WorkUrl(1005)]);
+		expect(gap('part-4.xhtml')).toEqual([
+			'Part 4: Fixture Title 4',
+			"This part isn't in your mirror.",
+			ao3WorkUrl(1004)
+		]);
+		expect(gap('w1005-missing.xhtml')).toEqual([
+			'Fixture Title 5',
+			"This work's text isn't in your mirror.",
+			ao3WorkUrl(1005)
+		]);
 	});
 
 	it("nests each work's pages under it in both tables of contents", () => {
 		const files = seriesEpubFiles(seriesBook());
 		const nav = page(files, 'nav.xhtml');
 		const top = [...nav.querySelectorAll('nav > ol > li')];
-		expect(top.map((li) => [li.querySelector(':scope > a')?.getAttribute('href'), li.querySelector(':scope > a')?.textContent])).toEqual([
+		expect(
+			top.map((li) => [
+				li.querySelector(':scope > a')?.getAttribute('href'),
+				li.querySelector(':scope > a')?.textContent
+			])
+		).toEqual([
 			['preface.xhtml', 'Preface'],
 			['w1001-preface.xhtml', 'Part 1: Fixture Title 1'],
 			['part-2.xhtml', 'Part 2 (not in the mirror)'],
@@ -541,12 +581,9 @@ describe('seriesEpubFiles', () => {
 		const points = [...ncx.querySelectorAll('navPoint')];
 		expect(points.map((p) => p.getAttribute('playOrder'))).toEqual(points.map((_, i) => String(i + 1)));
 		expect(ncx.querySelectorAll('navMap > navPoint')).toHaveLength(6);
-		expect([...ncx.querySelectorAll('navMap > navPoint:nth-child(2) > navPoint > content')].map((c) => c.getAttribute('src'))).toEqual([
-			'w1001-preface.xhtml',
-			'w1001-chapter-1.xhtml',
-			'w1001-chapter-2.xhtml',
-			'w1001-afterword.xhtml'
-		]);
+		expect(
+			[...ncx.querySelectorAll('navMap > navPoint:nth-child(2) > navPoint > content')].map((c) => c.getAttribute('src'))
+		).toEqual(['w1001-preface.xhtml', 'w1001-chapter-1.xhtml', 'w1001-chapter-2.xhtml', 'w1001-afterword.xhtml']);
 	});
 
 	it('carries an image two works share once', () => {
@@ -565,6 +602,9 @@ describe('seriesEpubFiles', () => {
 				]
 			})
 		);
-		expect([...files.keys()].filter((p) => /part-|missing/.test(p))).toEqual(['OEBPS/part-2.xhtml', 'OEBPS/part-x3.xhtml']);
+		expect([...files.keys()].filter((p) => /part-|missing/.test(p))).toEqual([
+			'OEBPS/part-2.xhtml',
+			'OEBPS/part-x3.xhtml'
+		]);
 	});
 });

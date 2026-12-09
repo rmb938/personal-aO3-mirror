@@ -1,5 +1,6 @@
 import js from '@eslint/js';
 import { defineConfig, globalIgnores } from 'eslint/config';
+import prettier from 'eslint-config-prettier/flat';
 import svelte from 'eslint-plugin-svelte';
 import globals from 'globals';
 import ts from 'typescript-eslint';
@@ -10,11 +11,21 @@ const trustedHtmlComponent = 'src/lib/html/TrustedHtml.svelte';
 const rawHtmlSinks = ['innerHTML', 'outerHTML', 'insertAdjacentHTML', 'setHTMLUnsafe', 'write', 'writeln'];
 
 export default defineConfig(
-	globalIgnores(['build/', '.svelte-kit/', 'node_modules/', 'test-results/', 'playwright-report/', 'src/lib/api/api.gen.ts']),
+	globalIgnores([
+		'build/',
+		'.svelte-kit/',
+		'node_modules/',
+		'test-results/',
+		'playwright-report/',
+		'src/lib/api/api.gen.ts'
+	]),
 	js.configs.recommended,
 	ts.configs.strictTypeChecked,
 	ts.configs.stylisticTypeChecked,
 	svelte.configs.recommended,
+	// Layout is Prettier's (prettier.config.js): turn off the rules it would argue with.
+	prettier,
+	svelte.configs.prettier,
 	{
 		languageOptions: {
 			parserOptions: {

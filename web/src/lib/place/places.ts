@@ -196,7 +196,10 @@ export interface ChapterBox {
  * chapter starting at or above it, and how far through that chapter the line is. A line above
  * every chapter is the first one's start; one below the last is its end.
  */
-export function placeAt(chapters: readonly ChapterBox[], y: number): { position: number; fraction: number } | undefined {
+export function placeAt(
+	chapters: readonly ChapterBox[],
+	y: number
+): { position: number; fraction: number } | undefined {
 	let at: ChapterBox | undefined;
 	for (const c of chapters) {
 		if (at === undefined || c.top <= y) {

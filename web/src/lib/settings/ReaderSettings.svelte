@@ -55,8 +55,10 @@
 					if (smaller !== undefined) {
 						settings.textSize = smaller;
 					}
-				}}>A-</button
+				}}
 			>
+				A-
+			</button>
 			<output aria-live="polite">{settings.textSize}%</output>
 			<button
 				type="button"
@@ -66,8 +68,10 @@
 					if (larger !== undefined) {
 						settings.textSize = larger;
 					}
-				}}>A+</button
+				}}
 			>
+				A+
+			</button>
 		</div>
 	</fieldset>
 
@@ -92,13 +96,19 @@
 					onclick={() => {
 						forgetAllPlaces();
 						confirmForget = false;
-					}}>Forget all</button
+					}}
 				>
+					Forget all
+				</button>
 				<button type="button" onclick={() => (confirmForget = false)}>Keep them</button>
 			</div>
 		{:else}
 			<p class="confirm">
-				{placeCount === 0 ? 'No works have a saved place.' : placeCount === 1 ? '1 work has a saved place.' : `${String(placeCount)} works have a saved place.`}
+				{placeCount === 0
+					? 'No works have a saved place.'
+					: placeCount === 1
+						? '1 work has a saved place.'
+						: `${String(placeCount)} works have a saved place.`}
 			</p>
 			<button type="button" disabled={placeCount === 0} onclick={() => (confirmForget = true)}>
 				Forget all saved places
