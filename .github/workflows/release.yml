@@ -1,0 +1,58 @@
+# Publishes a GitHub release when a `v*` tag is pushed (docs/part4-ui.md, stage 11): `make check`
+# first (the check workflow), then GoReleaser (.goreleaser.yaml) builds the web UI, cross-compiles
+# ao3mirror with it embedded, uploads the archives and checksums.txt, and the archives get a
+# build provenance attestation (`gh attestation verify <archive> --repo <owner>/<repo>`).
+# Nothing here talks to AO3: it only builds.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+# Never cancel a release halfway through publishing.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    uses: ./.github/workflows/check.yml
+
+  release:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # create the release and upload its files
+      id-token: write # sign the provenance attestation
+      attestations: write # store it
+    steps:
+      # Full history and tags, for GoReleaser's version and changelog.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # No build caches here: a release is built from scratch.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      # For the `make ui` hook. The version comes from .node-version.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      # GoReleaser is pinned in go.mod (go tool).
+      - name: goreleaser release
+        run: go tool goreleaser release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: dist/checksums.txt

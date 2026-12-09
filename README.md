@@ -14,6 +14,24 @@ open-source code ([otwcode/otwarchive](https://github.com/otwcode/otwarchive)) a
 hand-written test fixtures. See [`CLAUDE.md`](CLAUDE.md) and
 [`.claude/hooks/guard.py`](.claude/hooks/guard.py) for the rules and their enforcement.
 
+## Install
+
+Each [release](../../releases) has `ao3mirror` for Linux and macOS (amd64, arm64) with the web
+UI built in, plus `checksums.txt`. Check a download, then unpack it:
+
+```sh
+sha256sum --check --ignore-missing checksums.txt
+gh attestation verify ao3mirror_<version>_linux_amd64.tar.gz --repo rmb938/personal-aO3-mirror
+tar xzf ao3mirror_<version>_linux_amd64.tar.gz
+```
+
+Copy `ao3mirror.example.yaml` to `ao3mirror.local.yaml`, set `contact.discord`, and run with
+`--config ao3mirror.local.yaml`. To build from source instead: `make build` (Go, and Node at
+the version in `.node-version`).
+
+To publish a release, push a `v*` tag (`git tag v1.2.3 && git push origin v1.2.3`); the
+release workflow runs `make check`, then GoReleaser (`.goreleaser.yaml`).
+
 ## Data at rest
 
 `data_dir` (default `./data`) must exist before the first run: create it once
