@@ -27,6 +27,11 @@ updates:
       # (docs/part4-ui.md, "Build"). Remove this once those tools move to the 7.1 API.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+      # @types/node's major follows Node's (web/scripts/node-version.test.js): the node-lts
+      # workflow raises it with .node-version when a new LTS ships, so Dependabot doesn't offer
+      # a non-LTS major.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   # The workflows' actions, pinned by commit SHA: Dependabot updates the SHA and its comment.
   - package-ecosystem: github-actions
