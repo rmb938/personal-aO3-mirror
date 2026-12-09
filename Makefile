@@ -25,17 +25,21 @@ PLAYWRIGHT_INSTALL_FLAGS ?=
 # cores (the default is one fuzz worker per core).
 FUZZTIME ?= 30s
 FUZZFLAGS ?=
+# GoReleaser (.goreleaser.yaml). Pinned in go.mod (go tool), as the workflows run it too.
+GORELEASER ?= $(GO) tool goreleaser
 # `make serve`: the config it runs with, and extra flags for `serve` (e.g. SERVE_FLAGS=--no-reveal).
 CONFIG   ?= ao3mirror.local.yaml
 SERVE_FLAGS ?=
 
-.PHONY: all build serve ui ui-check ui-e2e web-deps web-browser generate fmt fmt-check vet tidy-check lint vulncheck deadcode test test-short guard-test check bench fuzz clean help
+.PHONY: all build serve release-check release-snapshot ui ui-check ui-e2e web-deps web-browser generate fmt fmt-check vet tidy-check lint vulncheck deadcode test test-short guard-test check bench fuzz clean help
 
 all: check build
 
 help:
 	@echo "make build       build the web UI, then ./$(BIN) with the UI embedded"
 	@echo "make serve       build, then run ./$(BIN) serve with CONFIG (default $(CONFIG)) and SERVE_FLAGS"
+	@echo "make release-check     validate .goreleaser.yaml"
+	@echo "make release-snapshot  build the release archives into dist/ (publishes nothing)"
 	@echo "make ui          build the web UI into $(UI_DIST)"
 	@echo "make ui-check    web UI checks: svelte-check, eslint, vitest, build, npm audit"
 	@echo "make ui-e2e      web UI Playwright tests against a seeded synthetic server (dev ui-server)"
@@ -58,6 +62,14 @@ build: ui
 # --no-reveal), so only the user runs it; Claude never does (CLAUDE.md).
 serve: build
 	./$(BIN) --config $(CONFIG) serve $(SERVE_FLAGS)
+
+# Releases are published by .github/workflows/release.yml when a v* tag is pushed. These two
+# only check the config and try the build locally.
+release-check:
+	$(GORELEASER) check
+
+release-snapshot:
+	$(GORELEASER) release --snapshot --clean
 
 $(WEB_DEPS): $(WEB)/package.json $(WEB)/package-lock.json
 	$(NPM) --prefix $(WEB) ci

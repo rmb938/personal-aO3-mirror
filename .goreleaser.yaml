@@ -1,0 +1,53 @@
+# GoReleaser (docs/part4-ui.md, stage 11): on a `v*` tag, .github/workflows/release.yml builds the
+# web UI, cross-compiles ao3mirror with it embedded, and publishes the archives and checksums
+# as a GitHub release. Locally: `make release-snapshot` (builds into dist/, publishes nothing).
+# Nothing here talks to AO3: it only builds.
+version: 2
+
+project_name: ao3mirror
+
+before:
+  hooks:
+    # The UI build go:embed picks up (internal/web/ui/dist). Without it the binary would serve
+    # the placeholder page.
+    - make ui
+
+builds:
+  - id: ao3mirror
+    main: ./cmd/ao3mirror
+    binary: ao3mirror
+    env:
+      - CGO_ENABLED=0 # pure Go (CLAUDE.md)
+    # No Windows: the scraper's run lock uses flock(2) (cmd/ao3mirror/run.go).
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X github.com/rmb938/personal-aO3-mirror/internal/version.Version={{ .Version }}
+    # Reproducible: file times come from the commit, not the build.
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: ao3mirror
+    ids: [ao3mirror]
+    formats: [tar.gz]
+    files:
+      - LICENSE
+      - README.md
+      - ao3mirror.example.yaml
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-snapshot+{{ .ShortCommit }}"
+
+changelog:
+  use: github
+  sort: asc
+
+release:
+  # A tag with a pre-release suffix (v1.0.0-rc.1) makes a pre-release.
+  prerelease: auto

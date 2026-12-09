@@ -763,8 +763,22 @@ Stages 1–2 are Go only; 3 onwards add the UI. Each stage keeps `make check` gr
     at all fails with a message rather than saving an empty book. `EpubButton` takes a label
     and the download to run; the series button is described by its "Part N of <series>" line.
     `epubFilename` takes the fallback name. Screenshot `work-series-epub-saved`.
-- [ ] **11. Release workflow.** GoReleaser on tags: UI build, cross-compiled binaries,
+- [x] **11. Release workflow.** GoReleaser on tags: UI build, cross-compiled binaries,
   checksums, GitHub release.
+  As built: `.goreleaser.yaml` runs `make ui` as a before hook, then builds `ao3mirror` for
+  linux and darwin, amd64 and arm64 (`CGO_ENABLED=0`, `-trimpath`, `-s -w`, the version from
+  the tag into `internal/version.Version`, file times from the commit), one `tar.gz` each with
+  `LICENSE`, `README.md` and `ao3mirror.example.yaml`, and `checksums.txt` (SHA-256). No
+  Windows: the scraper's run lock uses `syscall.Flock` (`cmd/ao3mirror/run.go`), which
+  doesn't build there. `.github/workflows/release.yml` runs on a `v*` tag: the check workflow
+  first (`check.yml` gained `workflow_call`; its `push` is now branches only, so a tag runs it
+  once), then GoReleaser (no build caches) publishes the release (a `-rc.N`-style tag makes a
+  pre-release), and `actions/attest-build-provenance` attests every archive in
+  `checksums.txt`. `check.yml` also runs `goreleaser check`, so a broken config fails before
+  a tag. Locally: `make release-check`, and `make release-snapshot` (archives into `dist/`,
+  publishes nothing). GoReleaser is a `go tool` in go.mod (the Makefile and both workflows run
+  `go tool goreleaser`), so Dependabot keeps it current; it adds many indirect requirements to
+  go.mod, none of them in the binary's build beyond minor bumps of shared modules.
 
 ### Part 4b (later, planned when it starts)
 

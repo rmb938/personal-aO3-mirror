@@ -1,11 +1,15 @@
 # Runs `make check` (lint, race tests, guard hook tests, web UI checks) on every push and pull
-# request.
+# request, and for a release tag (release.yml calls it before publishing). Also checks the
+# GoReleaser config, so a broken one shows up before a tag.
 # Tests use internal/fakeao3 with synthetic fixtures: nothing here talks to AO3.
 name: check
 
 on:
+  # Branches only: a tag push runs this through release.yml.
   push:
+    branches: ["**"]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -42,6 +46,10 @@ jobs:
         with:
           version: ${{ env.GOLANGCI_LINT_VERSION }}
           install-only: true
+
+      # Validates .goreleaser.yaml (no build). GoReleaser is pinned in go.mod (go tool).
+      - name: make release-check
+        run: make release-check
 
       # make ui-e2e installs Playwright's headless Chromium; --with-deps adds its system
       # libraries (apt, passwordless sudo on the runner).
