@@ -145,7 +145,9 @@ input bounds) live in `internal/web/api/CLAUDE.md`. One applies beyond that dire
   `//nolint:<linter> // reason` is only for intentional cases and needs the reason.
 - Run `make deadcode` now and then (after refactors, before a part ships), not on every commit. It is
   advisory: delete what is unreachable even from tests; the production-only list also holds test
-  helpers and store reads kept for Part 2, so triage that one.
+  helpers and store reads kept for Part 2, so triage that one. The web UI's equivalent, Knip, is
+  a hard check in `make ui-check`: an export only its own file uses loses its `export`.
+  `make deadcode` also runs `make ui-deadcode` (Knip's production mode), triaged the same way.
 - Commit only when the user asks.
 - **A pull request that changes the UI gets screenshots of what changed.** `make ui-e2e` (part
   of `make check`) writes them to `web/screenshots/` (`web/tests/screenshots.spec.ts`;

@@ -151,7 +151,7 @@ internal/web/ui/         the static handler, the UI's CSP, placeholder.html
 - **Make.** `make ui` runs `npm ci` when the lockfile changes, builds, and copies `web/build`
   into `internal/web/ui/dist` (keeping `.gitkeep`); `make build` runs it first. `make ui-check`
   (part of `make check`) runs `orval --outdated` (fails on a stale `api.gen.ts`), `prettier
-  --check`, svelte-check, ESLint and Stylelint (`npm run lint`), Vitest, the build and `npm
+  --check`, svelte-check, ESLint and Stylelint (`npm run lint`), Knip, Vitest, the build and `npm
   audit`. `make generate` also writes `reveal.gen.ts` and
   `api.gen.ts`. Vitest has two projects (`vite.config.ts`): `node` for most tests, and
   `browser` for `*.browser.test.ts`, run in Playwright's headless Chromium (stage 7a), which
@@ -170,6 +170,17 @@ internal/web/ui/         the static handler, the UI's CSP, placeholder.html
   Two exceptions: Svelte's `:global`, and font names in `--font-*` custom properties (Stylelint
   can't tell them from keywords there). A disable comment needs a reason and must still be
   needed. `npm run lint:fix` applies ESLint's and Stylelint's fixes.
+- **Unused code.** Knip (`web/knip.config.js`, `npm run knip`) fails on unused files, exports,
+  types and dependencies: Go's `unused` and `make deadcode` in one, but a hard check. An export
+  only its own file uses loses its `export`. Its plugins find the entry points (routes, Vite,
+  Vitest, Playwright and the tool configs), plus `src/params.ts` (SvelteKit 3's matchers, which
+  the plugin doesn't know yet). The generated `*.gen.ts` may export what nothing uses, and
+  `@typescript/native` is a binary (`svelte-check --tsgo`), not an import. The script runs
+  `svelte-kit sync` first: Knip loads the configs through `tsconfig.json`, which extends
+  `node_modules/$app/tsconfig.json`, and `npm install` removes that. Once an export goes, an
+  unused local is ESLint's (`@typescript-eslint/no-unused-vars`). `make ui-deadcode` (run by
+  `make deadcode`, advisory) is Knip's production mode: what only tests, scripts or configs
+  reach, like deadcode's first list.
 
 `internal/web/ui/dist` is not committed except `dist/.gitkeep` (go:embed needs a file), and
 `make ui` writes the build into it (go:embed can't reach `web/build` from `internal/web/ui`).

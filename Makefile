@@ -31,7 +31,7 @@ GORELEASER ?= $(GO) tool goreleaser
 CONFIG   ?= ao3mirror.local.yaml
 SERVE_FLAGS ?=
 
-.PHONY: all build serve release-check release-snapshot ui ui-check ui-e2e ui-fmt web-deps web-browser generate fmt fmt-check vet tidy-check lint vulncheck deadcode test test-short guard-test check bench fuzz clean help
+.PHONY: all build serve release-check release-snapshot ui ui-check ui-e2e ui-fmt web-deps web-browser generate fmt fmt-check vet tidy-check lint vulncheck deadcode ui-deadcode test test-short guard-test check bench fuzz clean help
 
 all: check build
 
@@ -41,14 +41,15 @@ help:
 	@echo "make release-check     validate .goreleaser.yaml"
 	@echo "make release-snapshot  build the release archives into dist/ (publishes nothing)"
 	@echo "make ui          build the web UI into $(UI_DIST)"
-	@echo "make ui-check    web UI checks: prettier, svelte-check, eslint, stylelint, vitest, build, npm audit"
+	@echo "make ui-check    web UI checks: prettier, svelte-check, eslint, stylelint, knip, vitest, build, npm audit"
 	@echo "make ui-e2e      web UI Playwright tests against a seeded synthetic server (dev ui-server)"
 	@echo "make generate    regenerate the API client and the UI's generated TypeScript"
 	@echo "make fmt         gofmt + goimports (grouping) on all Go files, and ui-fmt"
 	@echo "make ui-fmt      prettier on the web UI's files"
 	@echo "make lint        fmt check + go vet + go mod tidy check + golangci-lint"
 	@echo "make vulncheck   govulncheck on the module and Go toolchain"
-	@echo "make deadcode    unreachable funcs (not part of check; run now and then, e.g. after refactors)"
+	@echo "make deadcode    unreachable funcs (not part of check; run now and then, e.g. after refactors), and ui-deadcode"
+	@echo "make ui-deadcode web UI files and exports only tests or scripts reach (advisory)"
 	@echo "make test        go test -race ./..."
 	@echo "make test-short  go test -short ./... (skips tests that use real pacing)"
 	@echo "make guard-test  test the Claude guard hook (.claude/hooks/guard.py)"
@@ -96,6 +97,7 @@ ui-check: web-browser
 	$(NPM) --prefix $(WEB) run format:check
 	$(NPM) --prefix $(WEB) run check
 	$(NPM) --prefix $(WEB) run lint
+	$(NPM) --prefix $(WEB) run knip
 	$(NPM) --prefix $(WEB) test
 	$(NPM) --prefix $(WEB) run build
 	$(NPM) --prefix $(WEB) audit
@@ -139,11 +141,18 @@ vulncheck:
 # calls. First list: unreachable from the binaries (test-only helpers and reads kept for Part 2
 # show up here). Second list: unreachable even from tests, which is almost always safe to delete.
 # Advisory, so it is not part of `check`. The tool is pinned in go.mod (go tool).
-deadcode:
+deadcode: ui-deadcode
 	@echo "== unreachable from cmd/ (production)"
 	@$(GO) tool deadcode ./...
 	@echo "== unreachable even from tests"
 	@$(GO) tool deadcode -test ./...
+
+# The web UI's first list: files and exports only tests, scripts or configs reach (Knip's
+# production mode). Build scripts, settings-boot.js (app.html loads it) and the Playwright
+# helpers always show up; triage the exports. What nothing reaches at all is ui-check's `knip`.
+ui-deadcode: web-deps
+	@echo "== web UI: unreachable from the app (production)"
+	@$(NPM) --prefix $(WEB) run --silent knip:production
 
 test:
 	$(GO) test -race ./...

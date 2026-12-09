@@ -7,7 +7,7 @@ import { totp } from './totp';
 // (src/lib/auth/TotpSetup.svelte).
 
 /** The new secret the setup step shows, as an authenticator app would take it. */
-export async function shownSecret(page: Page): Promise<string> {
+async function shownSecret(page: Page): Promise<string> {
 	const key = page.getByLabel('Authenticator key', { exact: true });
 	await expect(key).toHaveText(/^[A-Z2-7]{4}( [A-Z2-7]{4}){7}$/);
 	return (await key.innerText()).replaceAll(' ', '');

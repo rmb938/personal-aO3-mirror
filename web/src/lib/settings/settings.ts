@@ -13,7 +13,7 @@ export const themes = ['system', 'light', 'dark'] as const;
 export type Theme = (typeof themes)[number];
 
 /** Text sizes as percentages of the UI's size, smallest first. */
-export const textSizes = ['85', '100', '115', '130', '150', '175'] as const;
+const textSizes = ['85', '100', '115', '130', '150', '175'] as const;
 export type TextSize = (typeof textSizes)[number];
 
 /** Reading widths, narrowest first; app.css gives each its measure. */
