@@ -77,7 +77,9 @@ internal/e2eseed/        the synthetic works and test account ui-server serves
 internal/web/ui/         the static handler, the UI's CSP, placeholder.html
   dist/                  the SvelteKit build (embed.FS), written there by `make ui`
   genreveal/             writes reveal.gen.ts (go generate; a test keeps it current)
-.node-version            the Node version used locally (fnm) and in CI: the latest LTS
+.node-version            the Node version used locally (fnm) and in CI: the latest LTS. Its major
+                         must match engines.node and @types/node in web/package.json
+                         (web/scripts/node-version.test.js); raise all three together
 ```
 
 ### Build (stage 3)
