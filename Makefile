@@ -31,7 +31,7 @@ GORELEASER ?= $(GO) tool goreleaser
 CONFIG   ?= ao3mirror.local.yaml
 SERVE_FLAGS ?=
 
-.PHONY: all build serve release-check release-snapshot ui ui-check ui-e2e web-deps web-browser generate fmt fmt-check vet tidy-check lint vulncheck deadcode test test-short guard-test check bench fuzz clean help
+.PHONY: all build serve release-check release-snapshot ui ui-check ui-e2e ui-fmt web-deps web-browser generate fmt fmt-check vet tidy-check lint vulncheck deadcode test test-short guard-test check bench fuzz clean help
 
 all: check build
 
@@ -41,10 +41,11 @@ help:
 	@echo "make release-check     validate .goreleaser.yaml"
 	@echo "make release-snapshot  build the release archives into dist/ (publishes nothing)"
 	@echo "make ui          build the web UI into $(UI_DIST)"
-	@echo "make ui-check    web UI checks: svelte-check, eslint, vitest, build, npm audit"
+	@echo "make ui-check    web UI checks: prettier, svelte-check, eslint, vitest, build, npm audit"
 	@echo "make ui-e2e      web UI Playwright tests against a seeded synthetic server (dev ui-server)"
 	@echo "make generate    regenerate the API client and the UI's generated TypeScript"
-	@echo "make fmt         gofmt + goimports (grouping) on all Go files"
+	@echo "make fmt         gofmt + goimports (grouping) on all Go files, and ui-fmt"
+	@echo "make ui-fmt      prettier on the web UI's files"
 	@echo "make lint        fmt check + go vet + go mod tidy check + golangci-lint"
 	@echo "make vulncheck   govulncheck on the module and Go toolchain"
 	@echo "make deadcode    unreachable funcs (not part of check; run now and then, e.g. after refactors)"
@@ -92,6 +93,7 @@ ui: web-deps
 # Vitest runs the sanitizer tests in headless Chromium (web-browser).
 ui-check: web-browser
 	$(NPM) --prefix $(WEB) run generate:check
+	$(NPM) --prefix $(WEB) run format:check
 	$(NPM) --prefix $(WEB) run check
 	$(NPM) --prefix $(WEB) run lint
 	$(NPM) --prefix $(WEB) test
@@ -104,9 +106,13 @@ ui-e2e: ui web-browser
 	$(GO) build -o $(E2E_BIN) ./cmd/ao3mirror
 	$(NPM) --prefix $(WEB) run e2e
 
-# Formatters (gofmt, goimports) are configured in .golangci.yml.
-fmt:
+# Formatters (gofmt, goimports) are configured in .golangci.yml; the web UI's (Prettier) in
+# web/prettier.config.js, checked by ui-check.
+fmt: ui-fmt
 	$(GOLANGCI_LINT) fmt
+
+ui-fmt: web-deps
+	$(NPM) --prefix $(WEB) run format
 
 fmt-check:
 	@out=$$($(GOLANGCI_LINT) fmt --diff); if [ -n "$$out" ]; then \

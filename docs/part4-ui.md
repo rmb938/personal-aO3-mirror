@@ -150,11 +150,17 @@ internal/web/ui/         the static handler, the UI's CSP, placeholder.html
   `outerHTML`, `insertAdjacentHTML`, `setHTMLUnsafe` and `document.write` in `src/`.
 - **Make.** `make ui` runs `npm ci` when the lockfile changes, builds, and copies `web/build`
   into `internal/web/ui/dist` (keeping `.gitkeep`); `make build` runs it first. `make ui-check`
-  (part of `make check`) runs `orval --outdated` (fails on a stale `api.gen.ts`), svelte-check,
-  ESLint, Vitest, the build and `npm audit`. `make generate` also writes `reveal.gen.ts` and
+  (part of `make check`) runs `orval --outdated` (fails on a stale `api.gen.ts`), `prettier
+  --check`, svelte-check, ESLint, Vitest, the build and `npm audit`. `make generate` also writes `reveal.gen.ts` and
   `api.gen.ts`. Vitest has two projects (`vite.config.ts`): `node` for most tests, and
   `browser` for `*.browser.test.ts`, run in Playwright's headless Chromium (stage 7a), which
   `make web-browser` installs before ui-check and ui-e2e.
+- **Format.** Prettier (`prettier-plugin-svelte` for components) is the UI's gofmt:
+  `web/prettier.config.js` (tabs, single quotes, no trailing commas, width 120, the style the
+  code had), `make fmt` (or `make ui-fmt`) writes, ui-check fails on any file it would change.
+  It skips what `.gitignore` lists plus the generated `*.gen.ts` and the lockfile
+  (`.prettierignore`).
+  ESLint leaves layout to it (`eslint-config-prettier`, `svelte.configs.prettier`).
 
 `internal/web/ui/dist` is not committed except `dist/.gitkeep` (go:embed needs a file), and
 `make ui` writes the build into it (go:embed can't reach `web/build` from `internal/web/ui`).

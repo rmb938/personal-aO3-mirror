@@ -1,0 +1,5 @@
+# Prettier also skips what .gitignore lists (build output, node_modules, test output).
+# Generated: the *.gen.ts files (`make generate`: orval's API client, genreveal's reveal param;
+# tests check they match their generators byte for byte) and npm's lockfile.
+**/*.gen.ts
+package-lock.json
