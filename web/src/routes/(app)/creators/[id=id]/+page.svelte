@@ -4,7 +4,15 @@
 	a page at a time.
 -->
 <script lang="ts">
-	import { getCreator, type Creator, listCreatorWorks, type listWorksResponse } from '#lib/api/api.gen.ts';
+	import {
+		type Creator,
+		getCreator,
+		listCreatorWorks,
+		type ListCreatorWorksParams,
+		queryCreatorWorks,
+		type QueryCreatorWorksParams,
+		type WorkQueryRequest
+	} from '#lib/api/api.gen.ts';
 	import { describeFailure, unreachable } from '#lib/auth/messages.ts';
 	import WorkList from '#lib/works/WorkList.svelte';
 
@@ -24,10 +32,9 @@
 
 	const id = $derived(params.id);
 	const creator = $derived(state.kind === 'ready' ? state.creator : undefined);
-	/** The works list's loader: a new one (another creator) makes the list fetch again. */
-	const loadWorks = $derived((n: number, perPage: number): Promise<listWorksResponse> =>
-		listCreatorWorks(id, { page: n, per_page: perPage })
-	);
+	// The works list's routes: new ones (another creator) make the list fetch again.
+	const listWorks = $derived((p: ListCreatorWorksParams) => listCreatorWorks(id, p));
+	const queryWorks = $derived((body: WorkQueryRequest, p: QueryCreatorWorksParams) => queryCreatorWorks(id, body, p));
 
 	async function load(want: number): Promise<void> {
 		const mine = ++latest;
@@ -77,7 +84,7 @@
 
 		<section aria-labelledby="works">
 			<h2 id="works">Works</h2>
-			<WorkList load={loadWorks}>
+			<WorkList list={listWorks} query={queryWorks}>
 				{#snippet empty()}
 					<p class="muted">No mirrored work is by this creator.</p>
 				{/snippet}
@@ -88,7 +95,7 @@
 
 <style>
 	.creator {
-		max-width: var(--reading-width);
+		max-width: var(--list-page-width);
 		margin: 0 auto;
 	}
 

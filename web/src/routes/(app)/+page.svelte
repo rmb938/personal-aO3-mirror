@@ -1,14 +1,10 @@
 <!--
-	The home page (docs/part4-ui.md stage 8a): every mirrored work, most recently updated first,
-	a page at a time. Browsing and search come in Part 4b.
+	The home page (docs/part4-ui.md stages 8a and 14a): every mirrored work, most recently updated
+	first unless the reader sorts or filters it, a page at a time.
 -->
 <script lang="ts">
-	import { listWorks, type listWorksResponse } from '#lib/api/api.gen.ts';
+	import { listWorks, queryWorks } from '#lib/api/api.gen.ts';
 	import WorkList from '#lib/works/WorkList.svelte';
-
-	function load(n: number, perPage: number): Promise<listWorksResponse> {
-		return listWorks({ page: n, per_page: perPage });
-	}
 </script>
 
 <svelte:head>
@@ -17,7 +13,7 @@
 
 <div class="home">
 	<h1>Works</h1>
-	<WorkList {load}>
+	<WorkList list={listWorks} query={queryWorks}>
 		{#snippet empty()}
 			<p>Nothing is mirrored yet. Add a source with <code>ao3mirror source add</code>.</p>
 		{/snippet}
@@ -26,7 +22,7 @@
 
 <style>
 	.home {
-		max-width: var(--reading-width);
+		max-width: var(--list-page-width);
 		margin: 0 auto;
 	}
 </style>

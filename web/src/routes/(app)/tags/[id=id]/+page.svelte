@@ -7,7 +7,15 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 
-	import { getTag, listTagWorks, type listWorksResponse, type Tag } from '#lib/api/api.gen.ts';
+	import {
+		getTag,
+		listTagWorks,
+		type ListTagWorksParams,
+		queryTagWorks,
+		type QueryTagWorksParams,
+		type Tag,
+		type WorkQueryRequest
+	} from '#lib/api/api.gen.ts';
 	import { describeFailure, unreachable } from '#lib/auth/messages.ts';
 	import { tagKind, tagRelations } from '#lib/tags/relations.ts';
 	import WorkList from '#lib/works/WorkList.svelte';
@@ -29,10 +37,9 @@
 	const id = $derived(params.id);
 	const tag = $derived(state.kind === 'ready' ? state.tag : undefined);
 	const relations = $derived(tag === undefined ? [] : tagRelations(tag));
-	/** The works list's loader: a new one (another tag) makes the list fetch again. */
-	const loadWorks = $derived((n: number, perPage: number): Promise<listWorksResponse> =>
-		listTagWorks(id, { page: n, per_page: perPage })
-	);
+	// The works list's routes: new ones (another tag) make the list fetch again.
+	const listWorks = $derived((p: ListTagWorksParams) => listTagWorks(id, p));
+	const queryWorks = $derived((body: WorkQueryRequest, p: QueryTagWorksParams) => queryTagWorks(id, body, p));
 
 	async function load(want: number): Promise<void> {
 		const mine = ++latest;
@@ -112,7 +119,7 @@
 
 		<section aria-labelledby="works">
 			<h2 id="works">Works</h2>
-			<WorkList load={loadWorks}>
+			<WorkList list={listWorks} query={queryWorks}>
 				{#snippet empty()}
 					<p class="muted">No mirrored work has this tag.</p>
 				{/snippet}
@@ -123,7 +130,7 @@
 
 <style>
 	.tag {
-		max-width: var(--reading-width);
+		max-width: var(--list-page-width);
 		margin: 0 auto;
 	}
 
