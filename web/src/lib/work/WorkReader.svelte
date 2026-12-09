@@ -274,7 +274,8 @@
 
 {#each gaps as g (g.id)}
 	<p class="banner" role="note">
-		This work is in <span class="series-title">{g.title}</span>, which is only partly mirrored:
+		This work is in <a class="series-title" href={resolve('/(app)/series/[id=id]', { id: g.id })}>{g.title}</a>, which
+		is only partly mirrored:
 		{g.gap}
 	</p>
 {/each}

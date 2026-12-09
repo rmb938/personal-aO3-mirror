@@ -1,18 +1,16 @@
 <!--
 	The box at the top of a work page, as on AO3: the tags by type, the language, series and
-	collections, then the stats. Tags, series and collections are plain text for now: their
-	pages come in Part 4b.
+	collections, then the stats. Each series links to its page (where its EPUB is); tags and
+	collections are plain text until their pages come (docs/part4-ui.md stages 13c and 13d).
 -->
 <script lang="ts">
+	import { resolve } from '$app/paths';
+
 	import type { Work } from '#lib/api/api.gen.ts';
-	import { downloadSeriesEpub, type Progress } from '#lib/epub/download.ts';
-	import EpubButton from '#lib/epub/EpubButton.svelte';
 
 	import { groupTags, workStats } from './meta.ts';
 
 	let { work }: { work: Work } = $props();
-
-	const uid = $props.id();
 
 	const groups = $derived(groupTags(work.tags));
 	const stats = $derived(workStats(work));
@@ -39,18 +37,8 @@
 			<ul class="plain">
 				{#each work.series as s (s.id)}
 					<li>
-						<span id={`${uid}-series-${String(s.id)}`}>
-							{#if s.position !== undefined}Part {s.position} of{/if}
-							<span class="series-title">{s.title}</span>
-						</span>
-						<!-- Until Part 4b's series page, the series' EPUB is made from here. -->
-						{#if s.works_mirrored > 0}
-							<EpubButton
-								label="Download series EPUB"
-								describedby={`${uid}-series-${String(s.id)}`}
-								run={(progress: (p: Progress) => void) => downloadSeriesEpub(s.id, progress)}
-							/>
-						{/if}
+						{#if s.position !== undefined}Part {s.position} of{/if}
+						<a class="series-title" href={resolve('/(app)/series/[id=id]', { id: s.id })}>{s.title}</a>
 					</li>
 				{/each}
 			</ul>

@@ -78,9 +78,12 @@ export function listNumbers(ns: readonly number[]): string {
 /**
  * What the partial-series banner says about a series the work is in, or undefined when the
  * whole series is mirrored (or its page was never fetched, so nothing is known to be missing).
- * It names the missing part numbers when it knows them, else counts the works.
+ * It names the missing part numbers when it knows them, else counts the works. The series page
+ * says the same of a Series, which has these fields too.
  */
-export function seriesGap(s: WorkSeries): string | undefined {
+export function seriesGap(
+	s: Pick<WorkSeries, 'complete_locally' | 'missing_positions' | 'works_total' | 'works_mirrored'>
+): string | undefined {
 	if (s.complete_locally) {
 		return undefined;
 	}

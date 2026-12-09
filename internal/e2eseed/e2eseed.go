@@ -72,6 +72,7 @@ var Accounts = []string{
 	"places",      // saved reading places (web/tests/places.spec.ts)
 	"reading",     // the Currently reading page (web/tests/reading.spec.ts)
 	"epub",        // EPUB downloads (web/tests/epub.spec.ts)
+	"browse",      // the series, tag, creator and collection pages (web/tests/browse.spec.ts)
 	"screenshots", // the UI screenshots for pull requests (web/tests/screenshots.spec.ts)
 	// Each reset test resets its own account (web/tests/reset.spec.ts), through the reset link
 	// of the same key (resets).

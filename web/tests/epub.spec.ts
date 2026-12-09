@@ -166,7 +166,7 @@ test("downloads a series' mirrored works in order, with a page for each part it 
 	const seen = await signedIn(page, server, 5);
 	const { chaptered, oneShot } = works(server);
 	const [seriesId] = server.series;
-	await page.goto(`/works/${String(oneShot)}`);
+	await page.goto(`/series/${String(seriesId)}`);
 	// Seeded series 2001: parts 1 and 3 mirrored, 2 known but never fetched, 4 unknown.
 	const epub = await download(page, 'Download series EPUB');
 

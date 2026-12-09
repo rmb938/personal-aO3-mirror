@@ -893,10 +893,19 @@ Same workflow as Part 4: one PR per stage, `/clear` between, the session stops f
     reading page uses too, over `#lib/works/paging.ts` (`currentPage`, `pageCount`,
     `pageHref`, unit-tested). Playwright checks the home pager keeps other params, with the API
     answer's total raised (the seed has 4 works).
-  - [ ] **13b. Series page.** Header (title, creators, summary and notes through
+  - [x] **13b. Series page.** Header (title, creators, summary and notes through
     `TrustedHtml`, dates, words, bookmarks, complete, "N of M parts mirrored", missing parts),
     the parts in order (blurbs; a placeholder line for a known but unfetched part), and the
     series EPUB button, which moves here from `WorkMeta` (the work's series line links here).
+    As built: `/series/[id=id]` loads every stored work (`#lib/series/works.ts`, shared with
+    the series EPUB) and orders them with the EPUB's `seriesSlots` (`#lib/series/parts.ts`,
+    unit-tested): a blurb for each stored work, blurb-only ones marked "text not mirrored
+    yet", and "Part N: not in your mirror." for each missing part number. The list pages
+    client-side, 20 parts a page, through the shared pager. AO3's counts (words, works,
+    complete, bookmarks) show only once the series page was fetched; "Mirrored: 2 of 4 works"
+    always, with the work page's partial-series banner. The work page's series line and its
+    banner link here. Playwright (`tests/browse.spec.ts`, a new seeded `browse` account)
+    covers the page, paging (with the API's missing parts raised), the links and a 404.
   - [ ] **13c. Tag page.** Header (type, canonical or not, "made a synonym of" link, parents,
     meta tags, sub tags, synonyms and children as linked groups with "and N more"), then the
     tag's works (`GET /tags/{id}/works`). Tags in `WorkMeta` and blurbs link here.

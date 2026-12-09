@@ -9,7 +9,6 @@ import {
 	getSeries,
 	getWork,
 	getWorkChapters,
-	listSeriesWorks,
 	type Series,
 	type Work,
 	type WorkBlurb
@@ -17,6 +16,7 @@ import {
 import { problemSlug } from '#lib/api/problem.ts';
 import { describeFailure } from '#lib/auth/messages.ts';
 import { imageMap } from '#lib/sanitize/html.ts';
+import { allSeriesWorks } from '#lib/series/works.ts';
 
 import { type BookImage, buildEpub, buildSeriesEpub, type SeriesPart } from './build.ts';
 import { epubFilename, rasterType } from './files.ts';
@@ -139,22 +139,13 @@ export async function downloadEpub(work: Work, progress: (p: Progress) => void):
 	});
 }
 
-/** The most `listSeriesWorks` lists on a page. */
-const perPage = 100;
-
 /** Every stored work of the series, in part order, as listSeriesWorks lists them. */
 async function fetchSeriesBlurbs(series: Series): Promise<WorkBlurb[]> {
-	const blurbs: WorkBlurb[] = [];
-	for (let page = 1; ; page++) {
-		const res = await listSeriesWorks(series.id, { page, per_page: perPage });
-		if (res.status !== 200) {
-			throw refused(res, "This series isn't in your mirror any more.");
-		}
-		blurbs.push(...res.data.items);
-		if (res.data.items.length < perPage || page * perPage >= res.data.total) {
-			return blurbs;
-		}
+	const all = await allSeriesWorks(series.id);
+	if (!all.ok) {
+		throw refused(all.res, "This series isn't in your mirror any more.");
 	}
+	return all.blurbs;
 }
 
 /** Each part's text: a fetched work and its chapters, or the missing part it stands for. */
