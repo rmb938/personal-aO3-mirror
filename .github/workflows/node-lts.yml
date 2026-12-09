@@ -1,0 +1,109 @@
+# Keeps the web UI's Node on the latest LTS. Dependabot doesn't update .node-version, and it is
+# told to leave @types/node majors alone (dependabot.yml), so this moves the three together:
+# .node-version, engines.node and @types/node in web/package.json (whose majors
+# web/scripts/node-version.test.js requires to match).
+#
+# Weekly, it reads the latest LTS from nodejs.org. If it is newer than .node-version, it opens a
+# PR on branch node-lts-<version> (one PR per version; skipped while that branch exists).
+#
+# A PR opened with GITHUB_TOKEN doesn't trigger other workflows: close and reopen it to run
+# check.yml. Needs the repo setting "Allow GitHub Actions to create and approve pull requests".
+name: node-lts
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: node-lts
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Find the latest LTS
+        id: lts
+        run: |
+          set -euo pipefail
+          current=$(tr -d '[:space:]' < .node-version)
+          lts=$(curl -fsSL https://nodejs.org/dist/index.json \
+            | jq -r '.[] | select(.lts) | .version | ltrimstr("v")' | sort -V | tail -n1)
+          if ! [[ $lts =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::unexpected LTS version from nodejs.org: '$lts'"
+            exit 1
+          fi
+          newest=$(printf '%s\n%s\n' "$current" "$lts" | sort -V | tail -n1)
+          if [[ $lts == "$current" || $newest != "$lts" ]]; then
+            echo "Node $current is the latest LTS ($lts)."
+            exit 0
+          fi
+          branch="node-lts-$lts"
+          if git ls-remote --exit-code --heads "https://github.com/$GITHUB_REPOSITORY" "$branch" > /dev/null; then
+            echo "Branch $branch already exists; its PR is open or was merged."
+            exit 0
+          fi
+          echo "Node $current -> $lts"
+          {
+            echo "current=$current"
+            echo "version=$lts"
+            echo "branch=$branch"
+          } >> "$GITHUB_OUTPUT"
+
+      - if: steps.lts.outputs.version
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ steps.lts.outputs.version }}
+
+      # --ignore-scripts: nothing from the registry runs here. @types/node goes to the newest
+      # release for the new major (exact, web/.npmrc), and the lockfile follows.
+      - name: Update .node-version, engines.node and @types/node
+        if: steps.lts.outputs.version
+        env:
+          VERSION: ${{ steps.lts.outputs.version }}
+        run: |
+          set -euo pipefail
+          major=${VERSION%%.*}
+          rest=${VERSION#*.}
+          minor=${rest%%.*}
+          echo "$VERSION" > .node-version
+          cd web
+          npm pkg set "engines.node=>=$major.$minor"
+          types=$(npm view "@types/node@$major" version --json | jq -r 'if type == "array" then .[-1] else . end')
+          npm install --save-dev --save-exact --ignore-scripts "@types/node@$types"
+          git diff --stat
+
+      - name: Open the PR
+        if: steps.lts.outputs.version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CURRENT: ${{ steps.lts.outputs.current }}
+          VERSION: ${{ steps.lts.outputs.version }}
+          BRANCH: ${{ steps.lts.outputs.branch }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git add .node-version web/package.json web/package-lock.json
+          git commit -m "Bump Node to $VERSION (latest LTS)"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            push origin "$BRANCH"
+          gh pr create --base "$GITHUB_REF_NAME" --head "$BRANCH" \
+            --title "Bump Node to $VERSION (latest LTS)" \
+            --body "Node $CURRENT → $VERSION: \`.node-version\`, \`engines.node\` and \`@types/node\` in \`web/package.json\`, from the node-lts workflow.
+
+          This PR was opened with \`GITHUB_TOKEN\`, so CI hasn't run: close and reopen it to run \`check\`."
