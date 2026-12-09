@@ -80,6 +80,26 @@ test('login and account pages', async ({ page, server }) => {
 			await filtersButton.click();
 		}
 	});
+
+	// Tags to include and exclude as chips, with the picker's suggestions open.
+	const one = server.tags['Fixture Freeform One'];
+	const two = server.tags['Fixture Freeform Two'];
+	if (one === undefined || two === undefined) {
+		throw new Error('the seed has no Fixture Freeform tags');
+	}
+	await page.goto(`/?tag=${String(one)}&exclude_tag=${String(two)}`);
+	const panel = page.getByRole('form', { name: 'Sort and filter' });
+	const include = panel.getByRole('combobox', { name: 'Tags to include' });
+	const suggestions = panel.getByRole('listbox', { name: 'Tags to include: matching tags' });
+	await shoot(page, 'home-tag-filters', undefined, async () => {
+		if ((await filtersButton.isVisible()) && (await filtersButton.getAttribute('aria-expanded')) === 'false') {
+			await filtersButton.click();
+		}
+		await expect(panel.getByRole('list', { name: 'Tags to exclude' })).toHaveText(/Fixture Freeform Two/);
+		await include.fill('');
+		await include.fill('fixture fandom');
+		await expect(suggestions.getByRole('option').first()).toBeVisible();
+	});
 	await page.goto('/');
 
 	// The Fandoms page from the header, then the medium's fandoms.

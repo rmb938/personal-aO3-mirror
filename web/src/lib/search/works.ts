@@ -3,12 +3,31 @@
 // and bookmarks keep it. A value the API would refuse is left out, so a URL these accept never
 // gets a 422; the list rewrites the URL without it and says so.
 //
-// Stage 14a: q, sort, direction and the yes/no filters. The rest of WorkQuery comes in 14b–14c.
+// Stages 14a and 14b-2: q, sort, direction, the tags to include and exclude (repeated `tag` and
+// `exclude_tag` params, IDs never names) and the yes/no filters. The rest of WorkQuery comes in
+// 14c.
 
 import { SortDirection, type WorkQueryRequest, WorkSort } from '#lib/api/api.gen.ts';
+import { parseId } from '#lib/work/meta.ts';
 
 /** The query params these read and write, in the order a URL lists them. */
-const params = ['q', 'sort', 'direction', 'complete', 'crossover', 'single_chapter', 'fetched'] as const;
+const params = [
+	'q',
+	'sort',
+	'direction',
+	'tag',
+	'exclude_tag',
+	'complete',
+	'crossover',
+	'single_chapter',
+	'fetched'
+] as const;
+
+/** The query params that hold one value. */
+type SingleParam = Exclude<(typeof params)[number], 'tag' | 'exclude_tag'>;
+
+/** The API's cap on each tag list (`tag_ids`, `exclude_tag_ids`). */
+export const maxFilterTags = 20;
 
 /** What the URL asks for, and the params it holds that can't be used. */
 export interface ParsedWorkQuery {
@@ -32,7 +51,7 @@ export function parseWorkQuery(url: Location): ParsedWorkQuery {
 	const search = new URLSearchParams(url.search);
 	const query: WorkQueryRequest = {};
 	const dropped: string[] = [];
-	const read = (name: (typeof params)[number], ok: (raw: string) => boolean): string | undefined => {
+	const read = (name: SingleParam, ok: (raw: string) => boolean): string | undefined => {
 		const raw = search.get(name);
 		if (raw === null || raw === '') {
 			return undefined;
@@ -56,6 +75,27 @@ export function parseWorkQuery(url: Location): ParsedWorkQuery {
 	const direction = read('direction', isSortDirection);
 	if (direction !== undefined) {
 		query.direction = direction as SortDirection;
+	}
+	// A tag list is used whole or not at all: IDs, distinct, at most 20 (the API's rules).
+	const readIds = (name: 'tag' | 'exclude_tag'): number[] | undefined => {
+		const raws = search.getAll(name).filter((raw) => raw !== '');
+		if (raws.length === 0) {
+			return undefined;
+		}
+		const ids = raws.map(parseId);
+		if (ids.length > maxFilterTags || ids.some((id) => id === undefined) || new Set(ids).size !== ids.length) {
+			dropped.push(name);
+			return undefined;
+		}
+		return ids as number[];
+	};
+	const tagIds = readIds('tag');
+	if (tagIds !== undefined) {
+		query.tag_ids = tagIds;
+	}
+	const excludeTagIds = readIds('exclude_tag');
+	if (excludeTagIds !== undefined) {
+		query.exclude_tag_ids = excludeTagIds;
 	}
 	for (const name of ['complete', 'crossover', 'fetched'] as const) {
 		const v = read(name, (raw) => raw === '1' || raw === '0');
@@ -82,10 +122,13 @@ export function workQueryHref(url: Location, query: WorkQueryRequest): string {
 		search.delete(name);
 	}
 	const flag = (v: boolean | undefined) => (v === undefined ? undefined : v ? '1' : '0');
-	const values: Record<(typeof params)[number], string | undefined> = {
+	const ids = (list: number[] | undefined) => list?.map(String) ?? [];
+	const values: Record<(typeof params)[number], string | string[] | undefined> = {
 		q: query.q,
 		sort: query.sort,
 		direction: query.direction,
+		tag: ids(query.tag_ids),
+		exclude_tag: ids(query.exclude_tag_ids),
 		complete: flag(query.complete),
 		crossover: flag(query.crossover),
 		single_chapter: query.single_chapter === true ? '1' : undefined,
@@ -93,8 +136,10 @@ export function workQueryHref(url: Location, query: WorkQueryRequest): string {
 	};
 	for (const name of params) {
 		const v = values[name];
-		if (v !== undefined && v !== '') {
-			search.set(name, v);
+		for (const one of Array.isArray(v) ? v : [v]) {
+			if (one !== undefined && one !== '') {
+				search.append(name, one);
+			}
 		}
 	}
 	const qs = search.toString();

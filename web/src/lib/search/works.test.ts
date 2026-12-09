@@ -16,6 +16,9 @@ import {
 
 const at = (path: string) => new URL(path, 'https://mirror.test');
 
+/** The IDs 1 to n. */
+const idsTo = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+
 describe('parseWorkQuery', () => {
 	it.each<[string, WorkQueryRequest]>([
 		['/', {}],
@@ -25,6 +28,12 @@ describe('parseWorkQuery', () => {
 		['/?sort=words&direction=asc', { sort: 'words', direction: 'asc' }],
 		['/?complete=1&crossover=0&fetched=1', { complete: true, crossover: false, fetched: true }],
 		['/?single_chapter=1', { single_chapter: true }],
+		['/?tag=7&tag=3&exclude_tag=9', { tag_ids: [7, 3], exclude_tag_ids: [9] }],
+		// A tag in both lists is the API's to answer (nothing matches), not a refusal.
+		['/?tag=7&exclude_tag=7', { tag_ids: [7], exclude_tag_ids: [7] }],
+		[`/?tag=${String(Number.MAX_SAFE_INTEGER)}`, { tag_ids: [Number.MAX_SAFE_INTEGER] }],
+		[`/?${Array.from({ length: 20 }, (_, i) => `tag=${String(i + 1)}`).join('&')}`, { tag_ids: idsTo(20) }],
+		['/?tag=&exclude_tag=', {}],
 		// Empty params are the same as absent ones: a cleared form field.
 		['/?q=&sort=&complete=', {}]
 	])('%s', (path, want) => {
@@ -38,6 +47,14 @@ describe('parseWorkQuery', () => {
 		['/?complete=yes&crossover=true&fetched=2', {}, ['complete', 'crossover', 'fetched']],
 		['/?single_chapter=0', {}, ['single_chapter']],
 		['/?sort=words&sort=hits', {}, ['sort']],
+		// A tag list is used whole or not at all.
+		['/?tag=7&tag=x&exclude_tag=3', { exclude_tag_ids: [3] }, ['tag']],
+		['/?tag=0', {}, ['tag']],
+		['/?tag=07', {}, ['tag']],
+		[`/?tag=${String(Number.MAX_SAFE_INTEGER + 1)}`, {}, ['tag']],
+		['/?exclude_tag=4&exclude_tag=4', {}, ['exclude_tag']],
+		[`/?${Array.from({ length: 21 }, (_, i) => `tag=${String(i + 1)}`).join('&')}`, {}, ['tag']],
+		['/?complete=x&tag=y&sort=z', {}, ['sort', 'tag', 'complete']],
 		// q is left out, so best_match has nothing to rank by.
 		['/?q=-lorem&sort=best_match', {}, ['q', 'sort']],
 		[`/?q=${'x'.repeat(257)}&complete=1`, { complete: true }, ['q']]
@@ -55,13 +72,19 @@ describe('workQueryHref', () => {
 				single_chapter: true,
 				crossover: true,
 				complete: false,
+				exclude_tag_ids: [5],
+				tag_ids: [9, 2],
 				direction: 'asc',
 				sort: 'best_match',
 				q: 'lorem "ipsum dolor"'
 			})
 		).toBe(
-			'/tags/7?other=x&q=lorem+%22ipsum+dolor%22&sort=best_match&direction=asc&complete=0&crossover=1&single_chapter=1&fetched=0'
+			'/tags/7?other=x&q=lorem+%22ipsum+dolor%22&sort=best_match&direction=asc&tag=9&tag=2&exclude_tag=5&complete=0&crossover=1&single_chapter=1&fetched=0'
 		);
+	});
+
+	it('replaces the tags the URL had', () => {
+		expect(workQueryHref(at('/?tag=1&exclude_tag=2&tag=3'), { tag_ids: [4] })).toBe('/?tag=4');
 	});
 
 	it('is the bare path with nothing set', () => {
@@ -69,7 +92,14 @@ describe('workQueryHref', () => {
 	});
 
 	it('round-trips through parseWorkQuery', () => {
-		const query: WorkQueryRequest = { q: 'lorem', sort: 'kudos', complete: true, single_chapter: true };
+		const query: WorkQueryRequest = {
+			q: 'lorem',
+			sort: 'kudos',
+			tag_ids: [3, 1],
+			exclude_tag_ids: [2],
+			complete: true,
+			single_chapter: true
+		};
 		expect(parseWorkQuery(at(workQueryHref(at('/'), query)))).toEqual({ query, dropped: [] });
 	});
 });
@@ -87,7 +117,9 @@ describe('needsSearch', () => {
 		[{ sort: 'words', direction: 'asc' }, false],
 		[{ q: 'lorem' }, true],
 		[{ complete: false }, true],
-		[{ single_chapter: true }, true]
+		[{ single_chapter: true }, true],
+		[{ tag_ids: [1] }, true],
+		[{ sort: 'words', exclude_tag_ids: [1] }, true]
 	])('%j: %s', (query, want) => {
 		expect(needsSearch(query)).toBe(want);
 	});
