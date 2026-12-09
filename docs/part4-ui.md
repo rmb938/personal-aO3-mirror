@@ -883,7 +883,7 @@ Same workflow as Part 4: one PR per stage, `/clear` between, the session stops f
 #### Stages
 
 - [x] **12. This plan.** Plus the status line in CLAUDE.md.
-- [ ] **13. Browse pages.**
+- [x] **13. Browse pages.**
   - [x] **13a. Works list component (refactor).** The home page's list and pager become
     `#lib/works/WorkList.svelte`, taking a loader `(page) => Promise<WorkList response>`; the
     pager keeps other query params. No visible change. As built: the loader is
@@ -930,9 +930,21 @@ Same workflow as Part 4: one PR per stage, `/clear` between, the session stops f
     is unchanged. Playwright covers both pages from their links, the pseud line and 404s;
     the `browse` account's ten recovery codes are now all used, so 13e's tests need another
     account.
-  - [ ] **13e. Fandoms.** `/media` (each medium, its top five fandoms, "all N fandoms") and
+  - [x] **13e. Fandoms.** `/media` (each medium, its top five fandoms, "all N fandoms") and
     `/media/[id]` (fandoms by name or uses, paged; each links to its tag page). The header
     nav row arrives here.
+    As built: `/media` lists the media (50 a page), each heading linking to its fandoms, its
+    top five as "Name (uses)" (`#lib/tags/TagUses.svelte`, which adds "not canonical" for a
+    fandom known not to be), and "All N fandoms" only when there are more than five.
+    `/media/[id=id]` is "<Medium> Fandoms" (the name from `GET /tags/{id}`; a tag that isn't a
+    medium gets the 404 text), "Sort by: Name Uses" as links (`?sort=uses`,
+    `#lib/tags/sort.ts`, unit-tested, for 14d's `/tags` too; a new sort goes back to page 1),
+    then the fandoms 100 a page. The pager takes its links' words (Previous/Next here; Newer/
+    Older stays the default). The header's second row (`nav` "Browse") has Works and Fandoms,
+    the current one marked; the other links join as their pages land. The seed gives
+    `Seeded.tags["Fixture Media"]` and a new `fandoms` account. Playwright
+    (`tests/fandoms.spec.ts`) covers the nav, both pages, sort and paging (with the API's
+    totals raised), the links to tag pages and 404s.
 - [ ] **14. Sort, filter and search.**
   - [ ] **14a. Filter state and the simple filters.** The `#lib/search/` module and the panel
     with `q`, sort, direction and the yes/no/either filters, on every works list (`GET` →

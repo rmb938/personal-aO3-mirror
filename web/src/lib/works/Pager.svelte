@@ -12,20 +12,23 @@
 		current: number;
 		/** How many pages the list has. Nothing shows when it is 1. */
 		pages: number;
+		/** The links' words, for a list in another order than newest first (fandoms by name). */
+		previous?: string;
+		next?: string;
 	}
 
-	let { current, pages }: Props = $props();
+	let { current, pages, previous = 'Newer', next = 'Older' }: Props = $props();
 </script>
 
 {#if pages > 1}
 	<nav class="pager" aria-label="Pages">
 		{#if current > 1}
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the current URL's path, already resolved -->
-			<a href={pageHref(page.url, current - 1)} rel="prev">← Newer</a>
+			<a href={pageHref(page.url, current - 1)} rel="prev">← {previous}</a>
 		{/if}
 		{#if current < pages}
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the current URL's path, already resolved -->
-			<a href={pageHref(page.url, current + 1)} rel="next">Older →</a>
+			<a href={pageHref(page.url, current + 1)} rel="next">{next} →</a>
 		{/if}
 	</nav>
 {/if}

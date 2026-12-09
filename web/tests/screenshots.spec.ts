@@ -70,6 +70,16 @@ test('login and account pages', async ({ page, server }) => {
 	await expect(page.getByRole('heading', { level: 2 })).toHaveCount(server.works.length);
 	await shoot(page, 'home');
 
+	// The Fandoms page from the header, then the medium's fandoms.
+	await page.getByRole('navigation', { name: 'Browse' }).getByRole('link', { name: 'Fandoms' }).click();
+	await expect(page.getByRole('heading', { name: 'Fixture Media', level: 2 })).toBeVisible();
+	await shoot(page, 'media');
+	await page.getByRole('link', { name: 'Fixture Media', exact: true }).click();
+	await expect(page.getByText('2 fandoms')).toBeVisible();
+	await shoot(page, 'medium');
+	await page.goBack();
+	await page.goBack();
+
 	// A work's first chapter, with the partial-series banner and the chapter's images.
 	await page.getByRole('link', { name: 'Fixture Work Chaptered' }).click();
 	await expect(page.getByRole('note')).toBeVisible();
