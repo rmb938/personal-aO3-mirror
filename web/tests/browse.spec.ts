@@ -3,8 +3,8 @@ import type { Page } from '@playwright/test';
 import { expect, problems, type Server, test } from './fixtures';
 import { signIn } from './signin';
 
-// The browse pages (docs/part4-ui.md Part 4b stage 13): series and tag pages so far, over the
-// seeded works, series and tags (internal/e2eseed). Each test signs the `browse` account in
+// The browse pages (docs/part4-ui.md Part 4b stage 13): series, tag, creator and collection
+// pages so far, over the seeded works, series and tags (internal/e2eseed). Each test signs the `browse` account in
 // with its own recovery code.
 
 /** Signs in and starts collecting what the page logs: from here on there must be nothing. */
@@ -252,4 +252,60 @@ test('a tag the mirror lacks says so', async ({ page, server }) => {
 	await expect(page.getByRole('alert')).toHaveText("This tag isn't in your mirror.");
 	await expect(page).toHaveTitle('Tag · ao3mirror');
 	expect(seen).toEqual([failedLoad(404)]);
+});
+
+test("a byline's creators open their pages, each with the works in their byline", async ({ page, server }) => {
+	const seen = await signedIn(page, server, 8);
+	await page.goto('/');
+	await page
+		.getByRole('article', { name: 'Fixture Work Chaptered' })
+		.getByRole('link', { name: 'fixture_author' })
+		.click();
+	await expect(page).toHaveURL(/\/creators\/\d+$/);
+	await expect(page).toHaveTitle('fixture_author · ao3mirror');
+	const header = page.locator('header').filter({ has: page.getByRole('heading', { level: 1 }) });
+	await expect(header).toHaveText('fixture_author');
+	await expect(page.getByText('3 works')).toBeVisible();
+	await expect(page.getByRole('article').getByRole('heading')).toHaveText([
+		'Fixture Work Chaptered',
+		'Fixture Work One-Shot',
+		'Fixture Work Hostile'
+	]);
+
+	// A co-created work's byline links each creator; a pseud names the login it belongs to.
+	const hostile = page.getByRole('article', { name: 'Fixture Work Hostile' });
+	await expect(hostile.locator('.byline')).toHaveText('by fixture_author, fixture_pseud (fixture_coauthor)');
+	await hostile.getByRole('link', { name: 'fixture_pseud (fixture_coauthor)' }).click();
+	await expect(page).toHaveTitle('fixture_pseud · ao3mirror');
+	await expect(page.getByRole('heading', { name: 'fixture_pseud', level: 1 })).toBeVisible();
+	await expect(page.getByText('A pseud of fixture_coauthor.')).toBeVisible();
+	await expect(page.getByText('1 work', { exact: true })).toBeVisible();
+	await expect(page.getByRole('article')).toHaveText(/^Fixture Work Hostile/);
+	expect(seen).toEqual([]);
+});
+
+test("a work's collection opens its page; a creator or collection the mirror lacks says so", async ({
+	page,
+	server
+}) => {
+	const seen = await signedIn(page, server, 9);
+	const hostile = server.works[3];
+	if (hostile === undefined) {
+		throw new Error('the seed has fewer works than these tests expect');
+	}
+	await page.goto(`/works/${String(hostile)}`);
+	await page.locator('dl.meta').getByRole('link', { name: 'Fixture Collection' }).click();
+	await expect(page).toHaveTitle('Fixture Collection · ao3mirror');
+	await expect(page.getByRole('heading', { name: 'Fixture Collection', level: 1 })).toBeVisible();
+	await expect(page.getByText('Collection name: fixture_collection')).toBeVisible();
+	await expect(page.getByText('1 work', { exact: true })).toBeVisible();
+	await expect(page.getByRole('article')).toHaveText(/^Fixture Work Hostile/);
+
+	await page.goto('/creators/999999');
+	await expect(page.getByRole('alert')).toHaveText("This creator isn't in your mirror.");
+	await expect(page).toHaveTitle('Creator · ao3mirror');
+	await page.goto('/collections/999999');
+	await expect(page.getByRole('alert')).toHaveText("This collection isn't in your mirror.");
+	await expect(page).toHaveTitle('Collection · ao3mirror');
+	expect(seen).toEqual([failedLoad(404), failedLoad(404)]);
 });

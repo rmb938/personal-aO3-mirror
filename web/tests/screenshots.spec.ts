@@ -117,6 +117,23 @@ test('login and account pages', async ({ page, server }) => {
 		await blurbTags.getByRole('link', { name: 'Fixture Character A/Fixture Character B' }).hover();
 	});
 	await page.mouse.move(0, 0);
+	// A creator's page, from a blurb's byline (a pseud, so it names its login), and a
+	// collection's, from a work's metadata box.
+	await page
+		.getByRole('article', { name: 'Fixture Work Hostile' })
+		.getByRole('link', { name: 'fixture_pseud (fixture_coauthor)' })
+		.click();
+	await expect(page.getByRole('heading', { name: 'fixture_pseud', level: 1 })).toBeVisible();
+	await expect(page.getByText('1 work', { exact: true })).toBeVisible();
+	await shoot(page, 'creator');
+	await page.getByRole('article').getByRole('link', { name: 'Fixture Work Hostile' }).click();
+	await page.locator('dl.meta').getByRole('link', { name: 'Fixture Collection' }).click();
+	await expect(page.getByRole('heading', { name: 'Fixture Collection', level: 1 })).toBeVisible();
+	await expect(page.getByText('1 work', { exact: true })).toBeVisible();
+	await shoot(page, 'collection');
+	await page.goBack();
+	await page.goBack();
+	await page.goBack();
 	await page.goBack();
 
 	// The entire work: every chapter, and the work's end notes after them.

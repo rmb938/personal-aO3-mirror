@@ -1,7 +1,7 @@
 <!--
 	The box at the top of a work page, as on AO3: the tags by type, the language, series and
-	collections, then the stats. Each tag and series links to its page (a series' has its EPUB);
-	collections are plain text until their pages come (docs/part4-ui.md stage 13d).
+	collections, then the stats. Each tag, series and collection links to its page (a series'
+	has its EPUB).
 -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
@@ -49,7 +49,7 @@
 		<dd>
 			<ul class="tags" aria-label="Collections">
 				{#each work.collections as c (c.id)}
-					<li>{c.title}</li>
+					<li><a href={resolve('/(app)/collections/[id=id]', { id: c.id })}>{c.title}</a></li>
 				{/each}
 			</ul>
 		</dd>

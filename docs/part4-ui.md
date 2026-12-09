@@ -919,8 +919,17 @@ Same workflow as Part 4: one PR per stage, `/clear` between, the session stops f
     the hostile work), a synonym and a child (Fixture Character A); `Seeded.tags` gives their
     IDs by name. Playwright covers the page, the synonym and sub tag pages, the links from a
     work and a blurb, "and N more" (with the API's total raised) and a 404.
-  - [ ] **13d. Creator and collection pages.** Header (pseud and user / title and name, works
+  - [x] **13d. Creator and collection pages.** Header (pseud and user / title and name, works
     count) and works. `Byline` and `WorkMeta`'s collections link here.
+    As built: `/creators/[id=id]` shows the pseud, with "A pseud of <login>." when the login
+    differs, and `/collections/[id=id]` the title and "Collection name: <name>"; the works
+    count is the shared `WorkList`'s total, over `GET /creators/{id}/works` and
+    `GET /collections/{id}/works`. Every creator in a byline (blurbs, the work page, the
+    series page) links to their page, and a work's collections to theirs. The seed already
+    had what the pages need (a co-created work with a second pseud, in a collection), so it
+    is unchanged. Playwright covers both pages from their links, the pseud line and 404s;
+    the `browse` account's ten recovery codes are now all used, so 13e's tests need another
+    account.
   - [ ] **13e. Fandoms.** `/media` (each medium, its top five fandoms, "all N fandoms") and
     `/media/[id]` (fandoms by name or uses, paged; each links to its tag page). The header
     nav row arrives here.
