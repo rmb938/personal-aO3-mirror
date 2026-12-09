@@ -26,6 +26,10 @@
 	/* A work's text size and the measure of reading pages, from the reader settings. */
 	--reading-size: 1rem;
 	--reading-width: 40rem;
+
+	/* A works list's page: blurbs at the reading width, with the filter panel beside them
+	   (WorkList). With the full reading width the calc is invalid, so max-width is none. */
+	--list-page-width: calc(var(--reading-width) + 17rem);
 }
 
 :root[data-theme='light'] {

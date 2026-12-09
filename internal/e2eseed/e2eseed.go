@@ -76,6 +76,7 @@ var Accounts = []string{
 	"epub",        // EPUB downloads (web/tests/epub.spec.ts)
 	"browse",      // the series, tag, creator and collection pages (web/tests/browse.spec.ts)
 	"fandoms",     // the Fandoms pages and the header's browse links (web/tests/fandoms.spec.ts)
+	"filters",     // sorting and filtering works lists (web/tests/filters.spec.ts)
 	"screenshots", // the UI screenshots for pull requests (web/tests/screenshots.spec.ts)
 	// Each reset test resets its own account (web/tests/reset.spec.ts), through the reset link
 	// of the same key (resets).

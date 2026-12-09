@@ -3,7 +3,15 @@
 	title, the name in its AO3 URL, then the mirrored works in it, a page at a time.
 -->
 <script lang="ts">
-	import { type Collection, getCollection, listCollectionWorks, type listWorksResponse } from '#lib/api/api.gen.ts';
+	import {
+		type Collection,
+		getCollection,
+		listCollectionWorks,
+		type ListCollectionWorksParams,
+		queryCollectionWorks,
+		type QueryCollectionWorksParams,
+		type WorkQueryRequest
+	} from '#lib/api/api.gen.ts';
 	import { describeFailure, unreachable } from '#lib/auth/messages.ts';
 	import WorkList from '#lib/works/WorkList.svelte';
 
@@ -23,9 +31,10 @@
 
 	const id = $derived(params.id);
 	const collection = $derived(state.kind === 'ready' ? state.collection : undefined);
-	/** The works list's loader: a new one (another collection) makes the list fetch again. */
-	const loadWorks = $derived((n: number, perPage: number): Promise<listWorksResponse> =>
-		listCollectionWorks(id, { page: n, per_page: perPage })
+	// The works list's routes: new ones (another collection) make the list fetch again.
+	const listWorks = $derived((p: ListCollectionWorksParams) => listCollectionWorks(id, p));
+	const queryWorks = $derived((body: WorkQueryRequest, p: QueryCollectionWorksParams) =>
+		queryCollectionWorks(id, body, p)
 	);
 
 	async function load(want: number): Promise<void> {
@@ -73,7 +82,7 @@
 
 		<section aria-labelledby="works">
 			<h2 id="works">Works</h2>
-			<WorkList load={loadWorks}>
+			<WorkList list={listWorks} query={queryWorks}>
 				{#snippet empty()}
 					<p class="muted">No mirrored work is in this collection.</p>
 				{/snippet}
@@ -84,7 +93,7 @@
 
 <style>
 	.collection {
-		max-width: var(--reading-width);
+		max-width: var(--list-page-width);
 		margin: 0 auto;
 	}
 

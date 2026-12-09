@@ -946,9 +946,27 @@ Same workflow as Part 4: one PR per stage, `/clear` between, the session stops f
     (`tests/fandoms.spec.ts`) covers the nav, both pages, sort and paging (with the API's
     totals raised), the links to tag pages and 404s.
 - [ ] **14. Sort, filter and search.**
-  - [ ] **14a. Filter state and the simple filters.** The `#lib/search/` module and the panel
+  - [x] **14a. Filter state and the simple filters.** The `#lib/search/` module and the panel
     with `q`, sort, direction and the yes/no/either filters, on every works list (`GET` →
     `QUERY` when filtered).
+    As built: `#lib/search/works.ts` (unit-tested) parses and writes the params; it ports the
+    API's search-text rules (`searchTerms`, the same cases as `internal/searchquery`'s tests),
+    so a `q` the API would refuse is caught first. `WorkList` takes `list` (GET, which also
+    takes sort and direction, so a sort alone stays off the search rate limit) and `query`
+    (QUERY) routes and reads the URL itself; a link with unusable params is rewritten without
+    them (`goto` with `replace`) and a note names them. The panel
+    (`#lib/works/WorkFilters.svelte`) follows AO3's sidebar wording: Sort by (Best Match
+    disabled without search text, shown as the default once there is some), Direction (back to
+    the sort's default when the sort changes), Completion status, Crossovers, Mirrored text
+    (`fetched`), Only single-chapter works and Search within results; defaults are left out of
+    the URL. It sits beside the list once the list is 44rem wide (a container query; list pages
+    widen to `--list-page-width`), and behind a Filters button otherwise. A 429 says "Searching
+    too fast" with the wait. orval 8.52.0 left `page` and `per_page` out of every QUERY
+    operation's URL, so QUERY lists were stuck on page 1; `orval.config.ts` gives those six
+    operations a serializer (`src/lib/api/params.ts`, tested against the generated URLs) until
+    orval writes them itself. Playwright (`tests/filters.spec.ts`, a new seeded `filters`
+    account) covers GET vs QUERY, Back, Clear filters, search, a rewritten link, QUERY paging on
+    a tag page, a 429 and the phone layout.
   - [ ] **14b-1. `ids` on `QUERY /tags` (Go).** 1 to 100 distinct IDs, as `GET /works?ids`
     (9c-a); store, request, validation, leak sample, OpenAPI, `make generate`.
   - [ ] **14b-2. Tag include/exclude.** The picker and chips; a tag page's "Filter works with

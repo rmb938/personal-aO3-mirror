@@ -70,6 +70,18 @@ test('login and account pages', async ({ page, server }) => {
 	await expect(page.getByRole('heading', { level: 2 })).toHaveCount(server.works.length);
 	await shoot(page, 'home');
 
+	// Filtered from a link with one filter that can't be used: the notice, the matching works,
+	// and the filter panel (opened behind its button on a phone).
+	await page.goto('/?complete=1&sort=popularity');
+	await expect(page.getByRole('status')).toContainText('sort');
+	const filtersButton = page.getByRole('button', { name: 'Filters' });
+	await shoot(page, 'home-filtered', undefined, async () => {
+		if ((await filtersButton.isVisible()) && (await filtersButton.getAttribute('aria-expanded')) === 'false') {
+			await filtersButton.click();
+		}
+	});
+	await page.goto('/');
+
 	// The Fandoms page from the header, then the medium's fandoms.
 	await page.getByRole('navigation', { name: 'Browse' }).getByRole('link', { name: 'Fandoms' }).click();
 	await expect(page.getByRole('heading', { name: 'Fixture Media', level: 2 })).toBeVisible();
