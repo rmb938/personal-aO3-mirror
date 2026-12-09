@@ -975,8 +975,23 @@ Same workflow as Part 4: one PR per stage, `/clear` between, the session stops f
     still apply, and IDs the mirror lacks are left out of the items and the total. The store
     adds a primary key `IN`; a plan test checks both sorts read the listed tags by primary key
     and never walk every tag. The leak sample's body now carries `ids`.
-  - [ ] **14b-2. Tag include/exclude.** The picker and chips; a tag page's "Filter works with
+  - [x] **14b-2. Tag include/exclude.** The picker and chips; a tag page's "Filter works with
     this tag" adds it on `/`.
+    As built: `#lib/search/works.ts` reads and writes the repeated `tag` and `exclude_tag`
+    params; a list is used whole or dropped (an ID that isn't one, a repeat, more than 20), and
+    a tag in both lists is left to the API (nothing matches). The panel has "Tags to include"
+    and "Tags to exclude" (`#lib/works/TagPicker.svelte`, an ARIA combobox): 2+ characters and
+    300 ms after the last key it runs `QUERY /tags` with the name sorted by uses, 10 at most,
+    and `#lib/search/tags.ts` (unit-tested, with the API's name rules) puts canonical ones
+    first and leaves out tags already chosen in either list. Arrows and Enter pick without
+    submitting; Escape shuts the list. Chips show names, remove with a button and, like
+    everything in the panel, apply on submit. Names for a URL's IDs come from one
+    `QUERY /tags` with `ids`, kept for the panel's life; an ID the mirror lacks shows as
+    "Tag N (not in your mirror)". The tag page's link goes to `/?tag=<id>`. The seed gives
+    `Seeded.tags["Fixture Freeform One"]` and a new `tag_filters` account. Playwright
+    (`tests/tag-filters.spec.ts`) covers picking by click and keyboard, include and exclude,
+    a link's chips (with a missing ID) and removing them, the two-character wait, no matches,
+    a 429 and the tag page's link; a screenshot shows the chips and open suggestions.
   - [ ] **14c. Ranges, dates, language, statuses.** The rest of `WorkQuery`.
   - [ ] **14d. Tag and creator search pages.** `/tags` (name, types, canonical, sort by name
     or uses) and `/creators` (name, sort by name or works).

@@ -1,15 +1,19 @@
 <!--
-	A works list's "Sort and filter" panel (docs/part4-ui.md Part 4b, stage 14a), after AO3's
-	filter sidebar. It shows the URL's sort and filters, and on submit (never per keystroke) goes
+	A works list's "Sort and filter" panel (docs/part4-ui.md Part 4b, stages 14a and 14b-2), after
+	AO3's filter sidebar, with tags to include and exclude picked by name (TagPicker). It shows the URL's sort and filters, and on submit (never per keystroke) goes
 	to the list's URL with the new ones, back on page 1. Beside the list on wide screens; on narrow
 	ones it stays shut behind a Filters button.
 -->
 <script lang="ts">
+	import { SvelteMap } from 'svelte/reactivity';
+
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 
-	import { SortDirection, type WorkQueryRequest, WorkSort } from '#lib/api/api.gen.ts';
+	import { queryTags, SortDirection, type TagListItem, type WorkQueryRequest, WorkSort } from '#lib/api/api.gen.ts';
 	import { defaultDirection, defaultSort, searchTextProblem, workQueryHref } from '#lib/search/works.ts';
+
+	import TagPicker from './TagPicker.svelte';
 
 	interface Props {
 		/** The sort and filters the list shows (the URL's). */
@@ -27,6 +31,8 @@
 		sort: WorkSort | undefined;
 		/** undefined until chosen: then the default for the sort shows. */
 		direction: SortDirection | undefined;
+		tagIds: number[];
+		excludeTagIds: number[];
 		complete: Flag;
 		crossover: Flag;
 		fetched: Flag;
@@ -55,6 +61,8 @@
 			q: from.q ?? '',
 			sort: from.sort,
 			direction: from.direction,
+			tagIds: [...(from.tag_ids ?? [])],
+			excludeTagIds: [...(from.exclude_tag_ids ?? [])],
 			complete: flag(from.complete),
 			crossover: flag(from.crossover),
 			fetched: flag(from.fetched),
@@ -69,11 +77,79 @@
 	let open = $state(false);
 	let qInput: HTMLInputElement | undefined = $state();
 
+	/**
+	 * The chosen tags by ID, as far as known: from the picker, or looked up for a URL's IDs. null
+	 * for an ID the mirror doesn't have. Kept across URLs, so a tag is looked up once.
+	 */
+	const names = new SvelteMap<number, TagListItem | null>();
+	/** Why the chosen tags' names couldn't be loaded, or empty. */
+	let namesError = $state('');
+
 	// Back, Forward or a link changed the URL: show what it holds.
 	$effect.pre(() => {
 		form = toForm(query);
 		qError = '';
 	});
+
+	/** IDs being looked up, so a lookup isn't sent twice. Not reactive: `names` re-runs the effect. */
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- bookkeeping the effect must not track
+	const loading = new Set<number>();
+
+	// The URL's tags the panel has no names for: one QUERY /tags for all of them.
+	$effect(() => {
+		const unknown = [...(query.tag_ids ?? []), ...(query.exclude_tag_ids ?? [])].filter(
+			(id) => !names.has(id) && !loading.has(id)
+		);
+		if (unknown.length > 0) {
+			void loadNames(unknown);
+		}
+	});
+
+	async function loadNames(ids: number[]): Promise<void> {
+		namesError = '';
+		for (const id of ids) {
+			loading.add(id);
+		}
+		try {
+			// At most 40 IDs (20 in each list), so one page holds them all.
+			const res = await queryTags({ ids }, { page: 1, per_page: ids.length });
+			if (res.status === 200) {
+				for (const id of ids) {
+					names.set(id, res.data.items.find((t) => t.id === id) ?? null);
+				}
+			} else if (res.status === 429) {
+				namesError = "Searching too fast to load the chosen tags' names. Reload in a moment.";
+			} else if (res.status !== 401) {
+				// A 401 fired onSessionLost: the layout is on its way to the login page.
+				namesError = "Couldn't load the chosen tags' names.";
+			}
+		} catch {
+			namesError = "Couldn't load the chosen tags' names.";
+		} finally {
+			for (const id of ids) {
+				loading.delete(id);
+			}
+		}
+	}
+
+	const taken = $derived(new Set([...form.tagIds, ...form.excludeTagIds]));
+
+	/** A tag list's picker handlers: what it picks joins `list`, what it removes leaves it. */
+	function tagList(list: 'tagIds' | 'excludeTagIds') {
+		return {
+			pick: (tag: TagListItem): void => {
+				names.set(tag.id, tag);
+				if (!taken.has(tag.id)) {
+					form[list] = [...form[list], tag.id];
+				}
+			},
+			remove: (id: number): void => {
+				form[list] = form[list].filter((x) => x !== id);
+			}
+		};
+	}
+	const includes = tagList('tagIds');
+	const excludes = tagList('excludeTagIds');
 
 	const q = $derived(form.q.trim());
 	const shownSort = $derived(form.sort ?? defaultSort(q));
@@ -104,6 +180,12 @@
 		}
 		if (form.direction !== undefined && form.direction !== defaultDirection(effective)) {
 			out.direction = form.direction;
+		}
+		if (form.tagIds.length > 0) {
+			out.tag_ids = form.tagIds;
+		}
+		if (form.excludeTagIds.length > 0) {
+			out.exclude_tag_ids = form.excludeTagIds;
 		}
 		const complete = unflag(form.complete);
 		const crossover = unflag(form.crossover);
@@ -158,6 +240,26 @@
 				<option value={SortDirection.asc}>Ascending</option>
 			</select>
 		</label>
+
+		<TagPicker
+			label="Tags to include"
+			ids={form.tagIds}
+			{names}
+			{taken}
+			onpick={includes.pick}
+			onremove={includes.remove}
+		/>
+		<TagPicker
+			label="Tags to exclude"
+			ids={form.excludeTagIds}
+			{names}
+			{taken}
+			onpick={excludes.pick}
+			onremove={excludes.remove}
+		/>
+		{#if namesError !== ''}
+			<p class="error" role="alert">{namesError}</p>
+		{/if}
 
 		<fieldset>
 			<legend>Completion status</legend>

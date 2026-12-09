@@ -86,6 +86,8 @@
 		<header>
 			<h1>{tag.name}</h1>
 			<p>{tagKind(tag)}</p>
+			<!-- On every mirrored work, where other tags and filters can join it. -->
+			<p><a href="{resolve('/(app)')}?tag={tag.id}">Filter works with this tag</a></p>
 		</header>
 
 		{#if tag.info_fetched_at === undefined}

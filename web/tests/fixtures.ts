@@ -38,6 +38,7 @@ type AccountKey =
 	| 'browse'
 	| 'fandoms'
 	| 'filters'
+	| 'tag_filters'
 	| 'screenshots'
 	| 'reset_both'
 	| 'reset_password'
