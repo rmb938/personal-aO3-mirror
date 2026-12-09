@@ -884,9 +884,15 @@ Same workflow as Part 4: one PR per stage, `/clear` between, the session stops f
 
 - [x] **12. This plan.** Plus the status line in CLAUDE.md.
 - [ ] **13. Browse pages.**
-  - [ ] **13a. Works list component (refactor).** The home page's list and pager become
+  - [x] **13a. Works list component (refactor).** The home page's list and pager become
     `#lib/works/WorkList.svelte`, taking a loader `(page) => Promise<WorkList response>`; the
-    pager keeps other query params. No visible change.
+    pager keeps other query params. No visible change. As built: the loader is
+    `(page, perPage) => Promise<listWorksResponse>` (every works-list route's response has the
+    same shape) and the empty-list text is an `empty` snippet; a new `load` fetches again, and
+    only the latest fetch's answer shows. The pager is `#lib/works/Pager.svelte`, which the
+    reading page uses too, over `#lib/works/paging.ts` (`currentPage`, `pageCount`,
+    `pageHref`, unit-tested). Playwright checks the home pager keeps other params, with the API
+    answer's total raised (the seed has 4 works).
   - [ ] **13b. Series page.** Header (title, creators, summary and notes through
     `TrustedHtml`, dates, words, bookmarks, complete, "N of M parts mirrored", missing parts),
     the parts in order (blurbs; a placeholder line for a known but unfetched part), and the

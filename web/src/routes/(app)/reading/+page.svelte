@@ -5,7 +5,6 @@
 	place whose work isn't in the mirror keeps its row, with a way to forget it.
 -->
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 
 	import { listWorks, type WorkBlurb as Blurb } from '#lib/api/api.gen.ts';
@@ -13,8 +12,9 @@
 	import { formatTime } from '#lib/format.ts';
 	import { placesPage } from '#lib/place/places.ts';
 	import { forgetPlace, saved } from '#lib/place/state.svelte.ts';
-	import { parseId } from '#lib/work/meta.ts';
 	import WorkBlurb from '#lib/work/WorkBlurb.svelte';
+	import Pager from '#lib/works/Pager.svelte';
+	import { currentPage } from '#lib/works/paging.ts';
 
 	const perPage = 20;
 
@@ -24,13 +24,7 @@
 	let pending: ReadonlySet<number> = new Set();
 	let error = $state('');
 
-	/** The page number in the URL (?page=N), 1 when absent or not a number. */
-	const asked = $derived(parseId(page.url.searchParams.get('page') ?? '') ?? 1);
-	const shown = $derived(placesPage(saved.places, asked, perPage));
-
-	function pageHref(n: number): string {
-		return n === 1 ? resolve('/(app)/reading') : `${resolve('/(app)/reading')}?page=${String(n)}`;
-	}
+	const shown = $derived(placesPage(saved.places, currentPage(page.url), perPage));
 
 	async function load(ids: number[]): Promise<void> {
 		pending = new Set([...pending, ...ids]);
@@ -112,18 +106,7 @@
 				<WorkBlurb work={blurb} savedTime />
 			{/if}
 		{/each}
-		{#if shown.pages > 1}
-			<nav class="pager" aria-label="Pages">
-				{#if shown.page > 1}
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- pageHref resolves -->
-					<a href={pageHref(shown.page - 1)} rel="prev">← Newer</a>
-				{/if}
-				{#if shown.page < shown.pages}
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- pageHref resolves -->
-					<a href={pageHref(shown.page + 1)} rel="next">Older →</a>
-				{/if}
-			</nav>
-		{/if}
+		<Pager current={shown.page} pages={shown.pages} />
 	{/if}
 </div>
 
@@ -157,17 +140,6 @@
 
 	.row {
 		padding: var(--space-2) 0;
-	}
-
-	.pager {
-		display: flex;
-		justify-content: space-between;
-		margin-top: var(--space-3);
-	}
-
-	/* Alone on the first page, Older still sits on the right. */
-	.pager [rel='next'] {
-		margin-inline-start: auto;
 	}
 
 	.muted {

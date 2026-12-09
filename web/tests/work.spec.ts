@@ -84,6 +84,40 @@ test('the home page lists the works, newest first, and links to them', async ({ 
 	expect(seen).toEqual([]);
 });
 
+test("the home page's pager keeps the URL's other params", async ({ page, server }) => {
+	const seen = await signedIn(page, server, 9);
+	// The seed has 4 works, too few for a second page: the API's answers claim 45.
+	const asked: string[] = [];
+	await page.route(
+		(url) => url.pathname === '/api/v1/works',
+		async (route) => {
+			asked.push(new URL(route.request().url()).searchParams.get('page') ?? '');
+			const res = await route.fetch();
+			const list = (await res.json()) as Record<string, unknown>;
+			await route.fulfill({ response: res, json: { ...list, total: 45 } });
+		}
+	);
+	await page.goto('/?keep=1');
+	await expect(page.getByText('45 works, page 1 of 3')).toBeVisible();
+	await expect(page.getByRole('link', { name: '← Newer' })).toHaveCount(0);
+
+	await page.getByRole('link', { name: 'Older →' }).click();
+	await expect(page).toHaveURL('/?keep=1&page=2');
+	await expect(page.getByText('45 works, page 2 of 3')).toBeVisible();
+	await page.getByRole('link', { name: 'Older →' }).click();
+	await expect(page).toHaveURL('/?keep=1&page=3');
+	await expect(page.getByText('45 works, page 3 of 3')).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Older →' })).toHaveCount(0);
+
+	await page.getByRole('link', { name: '← Newer' }).click();
+	await expect(page.getByText('45 works, page 2 of 3')).toBeVisible();
+	await page.getByRole('link', { name: '← Newer' }).click();
+	await expect(page).toHaveURL('/?keep=1');
+	await expect(page.getByText('45 works, page 1 of 3')).toBeVisible();
+	expect(asked).toEqual(['1', '2', '3', '2', '1']);
+	expect(seen).toEqual([]);
+});
+
 test("a work's header: metadata, series, summary and notes", async ({ page, server }) => {
 	const seen = await signedIn(page, server, 1);
 	const { chaptered } = works(server);
