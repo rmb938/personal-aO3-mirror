@@ -36,6 +36,7 @@ type AccountKey =
 	| 'reading'
 	| 'epub'
 	| 'browse'
+	| 'fandoms'
 	| 'screenshots'
 	| 'reset_both'
 	| 'reset_password'

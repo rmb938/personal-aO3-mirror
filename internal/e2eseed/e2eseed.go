@@ -75,6 +75,7 @@ var Accounts = []string{
 	"reading",     // the Currently reading page (web/tests/reading.spec.ts)
 	"epub",        // EPUB downloads (web/tests/epub.spec.ts)
 	"browse",      // the series, tag, creator and collection pages (web/tests/browse.spec.ts)
+	"fandoms",     // the Fandoms pages and the header's browse links (web/tests/fandoms.spec.ts)
 	"screenshots", // the UI screenshots for pull requests (web/tests/screenshots.spec.ts)
 	// Each reset test resets its own account (web/tests/reset.spec.ts), through the reset link
 	// of the same key (resets).
@@ -283,7 +284,7 @@ func seedTags(ctx context.Context, tx *store.Tx) (map[string]int64, error) {
 	}
 	ids := map[string]int64{}
 	for _, name := range []string{"Fixture Fandom", "Fixture Sub Fandom", "Fixture Fandom Synonym",
-		"Fixture Character A", "Fixture Freeform Two"} {
+		"Fixture Character A", "Fixture Freeform Two", "Fixture Media"} {
 		tag, err := tx.TagByName(ctx, name)
 		if err != nil {
 			return nil, fmt.Errorf("tag %q: %w", name, err)

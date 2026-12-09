@@ -25,6 +25,16 @@
 
 	let status: Status = $state({ kind: 'checking' });
 	let loggingOut = $state(false);
+
+	/** The header's second row: where to browse, the one the page is under marked. */
+	const browse = [
+		{ label: 'Works', href: resolve('/(app)'), current: (path: string) => path === '/' },
+		{
+			label: 'Fandoms',
+			href: resolve('/(app)/media'),
+			current: (path: string) => path === '/media' || path.startsWith('/media/')
+		}
+	];
 	// Set once the session is known to be gone; the login page is loading.
 	let leaving = false;
 
@@ -92,6 +102,12 @@
 			<ReaderSettings />
 			<button type="button" onclick={signOut} disabled={loggingOut}>Log out</button>
 		</span>
+		<!-- Part 4b's browse pages; Tags, Creators, Sources and Status join as their pages land. -->
+		<nav class="browse" aria-label="Browse">
+			{#each browse as b (b.href)}
+				<a href={b.href} aria-current={b.current(page.url.pathname) ? 'page' : undefined}>{b.label}</a>
+			{/each}
+		</nav>
 	</header>
 	{@render children()}
 {:else if status.kind === 'failed'}
@@ -129,6 +145,19 @@
 
 	.account > * {
 		white-space: nowrap;
+	}
+
+	/* Its own row under the name and account links, wrapping on a phone. */
+	.browse {
+		display: flex;
+		flex-wrap: wrap;
+		flex-basis: 100%;
+		gap: var(--space-1) var(--space-3);
+	}
+
+	.browse [aria-current='page'] {
+		font-weight: bold;
+		text-decoration: none;
 	}
 
 	.muted {
