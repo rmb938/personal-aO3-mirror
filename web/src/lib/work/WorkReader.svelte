@@ -392,6 +392,7 @@
 	   positions, and clips what it paints to the frame's box. */
 	.skin-frame {
 		contain: paint;
+
 		/* The reader settings' text size; the skin's relative sizes scale with it. */
 		font-size: var(--reading-size);
 	}
@@ -420,7 +421,7 @@
 	}
 
 	/* The work's own preface groups, set like a chapter's (Chapter.svelte, after AO3's). */
-	@media (min-width: 40rem) {
+	@media (width >= 40rem) {
 		.preface {
 			margin-inline: var(--space-4);
 		}

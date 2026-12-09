@@ -1,0 +1,5 @@
+# Commits git blame skips: mechanical reformats. GitHub reads this file; locally, run
+# `git config blame.ignoreRevsFile .git-blame-ignore-revs` once.
+
+# Format the web UI with Prettier (#165)
+eed746960598f4fd69282081607949fcd559995a

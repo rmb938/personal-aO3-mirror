@@ -1,5 +1,5 @@
 /* Global styles and the theme variables (docs/part4-ui.md, "Styling"). Components style
-   themselves with scoped <style> blocks; only page-wide rules belong here. */
+   themselves with scoped style blocks; only page-wide rules belong here. */
 
 /*
 	Colours are light-dark() pairs, so one color-scheme picks them all: the system's by default,
@@ -8,10 +8,12 @@
 */
 :root {
 	color-scheme: light dark;
+
 	--color-text: light-dark(#1f1f1f, #e6e6e6);
-	--color-background: light-dark(#ffffff, #161616);
+	--color-background: light-dark(#fff, #161616);
 	--color-muted: light-dark(#5f5f5f, #a8a8a8);
 	--color-accent: light-dark(#900, #f07070);
+
 	/* Behind relationship tags in blurbs, as AO3's li.relationships a. */
 	--color-highlight: light-dark(#eee, #333);
 	--space-1: 0.25rem;
@@ -20,6 +22,7 @@
 	--space-4: 2rem;
 	--font-body: system-ui, sans-serif;
 	--font-reading: Georgia, 'Times New Roman', serif;
+
 	/* A work's text size and the measure of reading pages, from the reader settings. */
 	--reading-size: 1rem;
 	--reading-width: 40rem;

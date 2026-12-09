@@ -96,7 +96,7 @@
 		border-top: 1px solid var(--color-muted);
 	}
 
-	@media (min-width: 40rem) {
+	@media (width >= 40rem) {
 		.preface {
 			margin-inline: var(--space-4);
 		}
