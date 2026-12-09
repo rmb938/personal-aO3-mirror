@@ -91,7 +91,7 @@
 	}
 
 	/* On a phone the labels go above their values, so long tag lists get the whole width. */
-	@media (max-width: 30rem) {
+	@media (width <= 30rem) {
 		.meta {
 			grid-template-columns: 1fr;
 		}

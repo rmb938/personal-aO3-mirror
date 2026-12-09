@@ -83,6 +83,7 @@
 
 	.secret code {
 		font-size: 1.125rem;
+
 		/* Groups wrap whole on a phone, never mid-group. */
 		word-spacing: 0.25rem;
 	}

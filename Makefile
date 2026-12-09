@@ -41,7 +41,7 @@ help:
 	@echo "make release-check     validate .goreleaser.yaml"
 	@echo "make release-snapshot  build the release archives into dist/ (publishes nothing)"
 	@echo "make ui          build the web UI into $(UI_DIST)"
-	@echo "make ui-check    web UI checks: prettier, svelte-check, eslint, vitest, build, npm audit"
+	@echo "make ui-check    web UI checks: prettier, svelte-check, eslint, stylelint, vitest, build, npm audit"
 	@echo "make ui-e2e      web UI Playwright tests against a seeded synthetic server (dev ui-server)"
 	@echo "make generate    regenerate the API client and the UI's generated TypeScript"
 	@echo "make fmt         gofmt + goimports (grouping) on all Go files, and ui-fmt"

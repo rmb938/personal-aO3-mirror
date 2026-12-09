@@ -138,6 +138,7 @@
 		width: min(20rem, calc(100vw - 2 * var(--space-3)));
 		margin: 0;
 		padding: var(--space-3);
+
 		/* The header keeps its items on one line each; the panel's text wraps. */
 		white-space: normal;
 		color: var(--color-text);

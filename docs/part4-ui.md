@@ -151,7 +151,8 @@ internal/web/ui/         the static handler, the UI's CSP, placeholder.html
 - **Make.** `make ui` runs `npm ci` when the lockfile changes, builds, and copies `web/build`
   into `internal/web/ui/dist` (keeping `.gitkeep`); `make build` runs it first. `make ui-check`
   (part of `make check`) runs `orval --outdated` (fails on a stale `api.gen.ts`), `prettier
-  --check`, svelte-check, ESLint, Vitest, the build and `npm audit`. `make generate` also writes `reveal.gen.ts` and
+  --check`, svelte-check, ESLint and Stylelint (`npm run lint`), Vitest, the build and `npm
+  audit`. `make generate` also writes `reveal.gen.ts` and
   `api.gen.ts`. Vitest has two projects (`vite.config.ts`): `node` for most tests, and
   `browser` for `*.browser.test.ts`, run in Playwright's headless Chromium (stage 7a), which
   `make web-browser` installs before ui-check and ui-e2e.
@@ -160,7 +161,15 @@ internal/web/ui/         the static handler, the UI's CSP, placeholder.html
   code had), `make fmt` (or `make ui-fmt`) writes, ui-check fails on any file it would change.
   It skips what `.gitignore` lists plus the generated `*.gen.ts` and the lockfile
   (`.prettierignore`).
-  ESLint leaves layout to it (`eslint-config-prettier`, `svelte.configs.prettier`).
+  ESLint leaves layout to it (`eslint-config-prettier`, `svelte.configs.prettier`). The
+  reformat commit is in `.git-blame-ignore-revs` (GitHub's blame skips it; locally, `git config
+  blame.ignoreRevsFile .git-blame-ignore-revs`).
+- **CSS lint.** Stylelint (`web/stylelint.config.js`) checks `app.css` and the components'
+  `<style>` blocks (`stylelint-config-html/svelte`, through `postcss-html`) against
+  `stylelint-config-standard`, which has no layout rules, so it doesn't argue with Prettier.
+  Two exceptions: Svelte's `:global`, and font names in `--font-*` custom properties (Stylelint
+  can't tell them from keywords there). A disable comment needs a reason and must still be
+  needed. `npm run lint:fix` applies ESLint's and Stylelint's fixes.
 
 `internal/web/ui/dist` is not committed except `dist/.gitkeep` (go:embed needs a file), and
 `make ui` writes the build into it (go:embed can't reach `web/build` from `internal/web/ui`).

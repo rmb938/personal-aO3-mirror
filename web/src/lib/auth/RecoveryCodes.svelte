@@ -77,6 +77,7 @@
 
 	ol {
 		display: grid;
+
 		/* One column on a phone, two or more once a code fits beside another. */
 		grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
 		gap: var(--space-1) var(--space-3);
@@ -85,6 +86,7 @@
 
 	code {
 		font-size: 1rem;
+
 		/* A code is copied by eye: never break it across lines. */
 		white-space: nowrap;
 	}
