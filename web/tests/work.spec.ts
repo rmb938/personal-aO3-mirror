@@ -108,7 +108,12 @@ test("a work's header: metadata, series, summary and notes", async ({ page, serv
 		'Fixture Character A',
 		'Fixture Character B'
 	]);
-	await expect(meta(page, 'Series:')).toHaveText('Part 1 of Fixture Series Partial');
+	const series = meta(page, 'Series:');
+	await expect(series.locator('li > span').first()).toHaveText('Part 1 of Fixture Series Partial');
+	// Its EPUB, named by the series it makes (epub.spec.ts downloads it).
+	await expect(series.getByRole('button', { name: 'Download series EPUB' })).toHaveAccessibleDescription(
+		'Part 1 of Fixture Series Partial'
+	);
 	const stats = meta(page, 'Stats:');
 	await expect(stats.getByRole('term')).toHaveText([
 		'Published:',

@@ -5,10 +5,14 @@
 -->
 <script lang="ts">
 	import type { Work } from '#lib/api/api.gen.ts';
+	import { downloadSeriesEpub, type Progress } from '#lib/epub/download.ts';
+	import EpubButton from '#lib/epub/EpubButton.svelte';
 
 	import { groupTags, workStats } from './meta.ts';
 
 	let { work }: { work: Work } = $props();
+
+	const uid = $props.id();
 
 	const groups = $derived(groupTags(work.tags));
 	const stats = $derived(workStats(work));
@@ -35,8 +39,18 @@
 			<ul class="plain">
 				{#each work.series as s (s.id)}
 					<li>
-						{#if s.position !== undefined}Part {s.position} of{/if}
-						<span class="series-title">{s.title}</span>
+						<span id={`${uid}-series-${String(s.id)}`}>
+							{#if s.position !== undefined}Part {s.position} of{/if}
+							<span class="series-title">{s.title}</span>
+						</span>
+						<!-- Until Part 4b's series page, the series' EPUB is made from here. -->
+						{#if s.works_mirrored > 0}
+							<EpubButton
+								label="Download series EPUB"
+								describedby={`${uid}-series-${String(s.id)}`}
+								run={(progress: (p: Progress) => void) => downloadSeriesEpub(s.id, progress)}
+							/>
+						{/if}
 					</li>
 				{/each}
 			</ul>

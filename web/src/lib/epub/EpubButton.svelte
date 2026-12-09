@@ -1,14 +1,24 @@
 <!--
-	"Download EPUB" (docs/part4-ui.md stage 10a): builds the work's EPUB in the browser and saves
-	it, showing how far it has got, and what went wrong with a way to try again.
+	"Download EPUB" (docs/part4-ui.md stage 10a, and a series' in 10b-b): builds the EPUB in the
+	browser and saves it, showing how far it has got, and what went wrong with a way to try again.
 -->
 <script lang="ts">
-	import type { Work } from '#lib/api/api.gen.ts';
 	import { unreachable } from '#lib/auth/messages.ts';
 
-	import { downloadEpub, type Progress } from './download.ts';
+	import type { Outcome, Progress } from './download.ts';
 
-	let { work }: { work: Work } = $props();
+	let {
+		label,
+		run,
+		describedby
+	}: {
+		/** The button's text. */
+		label: string;
+		/** Builds and saves the book: downloadEpub or downloadSeriesEpub. */
+		run: (progress: (p: Progress) => void) => Promise<Outcome>;
+		/** The id of what names the book, when the label alone doesn't. */
+		describedby?: string;
+	} = $props();
 
 	type State =
 		| { kind: 'idle' }
@@ -17,13 +27,24 @@
 		| { kind: 'failed'; text: string };
 	let state: State = $state({ kind: 'idle' });
 
+	function chaptersOf(part: { position: number | undefined } | undefined): string {
+		if (part === undefined) {
+			return 'the chapters';
+		}
+		return part.position === undefined ? "a part's chapters" : `part ${String(part.position)}'s chapters`;
+	}
+
 	function describe(p: Progress | undefined): string {
 		if (p === undefined) {
 			return 'Preparing the EPUB…';
 		}
 		switch (p.step) {
-			case 'chapters':
-				return p.done === 0 ? 'Fetching the chapters…' : `Fetching the chapters (${String(p.done)} of ${String(p.total)})…`;
+			case 'works':
+				return `Fetching the works (${String(p.done)} of ${String(p.total)})…`;
+			case 'chapters': {
+				const what = chaptersOf(p.part);
+				return p.done === 0 ? `Fetching ${what}…` : `Fetching ${what} (${String(p.done)} of ${String(p.total)})…`;
+			}
 			case 'images':
 				return `Fetching the images (${String(p.done)} of ${String(p.total)})…`;
 			case 'building':
@@ -34,7 +55,7 @@
 	async function download(): Promise<void> {
 		state = { kind: 'working', progress: undefined };
 		try {
-			const outcome = await downloadEpub(work, (progress) => {
+			const outcome = await run((progress) => {
 				state = { kind: 'working', progress };
 			});
 			state =
@@ -50,8 +71,8 @@
 </script>
 
 <span class="epub">
-	<button type="button" onclick={download} disabled={state.kind === 'working'}>
-		{state.kind === 'failed' ? 'Try again' : 'Download EPUB'}
+	<button type="button" onclick={download} disabled={state.kind === 'working'} aria-describedby={describedby}>
+		{state.kind === 'failed' ? 'Try again' : label}
 	</button>
 	<!-- A live region, not role=status: the page's one status is "Save my place"'s note. -->
 	<span class="epub-status" aria-live="polite">

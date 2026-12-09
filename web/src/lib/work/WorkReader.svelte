@@ -16,6 +16,7 @@
 	import { anchorAt, blockSpan, resolveAnchor } from '#lib/place/anchor.ts';
 	import PlaceOffer from '#lib/place/PlaceOffer.svelte';
 	import { type ChapterBox, placeAt, resumeParam, scrollDelta } from '#lib/place/places.ts';
+	import { downloadEpub, type Progress } from '#lib/epub/download.ts';
 	import EpubButton from '#lib/epub/EpubButton.svelte';
 	import { savePlace, saved } from '#lib/place/state.svelte.ts';
 	import { skinScopeClass } from '#lib/sanitize/skin.ts';
@@ -260,7 +261,7 @@
 			</button>
 		{/if}
 		{#if mirrored}
-			<EpubButton {work} />
+			<EpubButton label="Download EPUB" run={(progress: (p: Progress) => void) => downloadEpub(work, progress)} />
 		{/if}
 	</p>
 {/if}

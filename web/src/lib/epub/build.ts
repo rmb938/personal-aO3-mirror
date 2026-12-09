@@ -7,10 +7,14 @@
 // so no string is ever spliced into markup by hand, and the work's HTML goes through the same
 // sanitizer as the page (sanitizeFragment), with its images pointing into the book. The work
 // skin is left out, as AO3's download leaves it out.
+//
+// A series' book (stage 10b-b) has no AO3 counterpart: a preface after AO3's series page, then
+// each work's pages as above, under a file-name prefix, and a short page for each part the
+// mirror lacks, where that part would be.
 
 import { strToU8, zipSync, type Zippable } from 'fflate';
 
-import type { Chapter, Work, WorkTag } from '#lib/api/api.gen.ts';
+import type { Chapter, Series, Work, WorkCreator, WorkImage, WorkTag } from '#lib/api/api.gen.ts';
 import { imageMap, sanitizeFragment } from '#lib/sanitize/html.ts';
 import { chapterHeading, isChaptered } from '#lib/work/chapters.ts';
 import { chapterCount, creatorName, revisedLabel } from '#lib/work/meta.ts';
@@ -50,6 +54,11 @@ const archiveUrl = 'https://archiveofourown.org/';
 /** The work's AO3 address: the book's identifier and the preface's link. The ID only, no content. */
 export function ao3WorkUrl(id: number): string {
 	return `${archiveUrl}works/${String(id)}`;
+}
+
+/** The series' AO3 address: a series book's identifier, and where a part it lacks is found. */
+export function ao3SeriesUrl(id: number): string {
+	return `${archiveUrl}series/${String(id)}`;
 }
 
 /**
@@ -600,8 +609,8 @@ class ImageUse {
 	constructor(readonly images: ReadonlyMap<string, BookImage>) {}
 
 	/** The sanitizer for a work's HTML, with the work's images pointing into the book. */
-	sanitizer(work: Work): Sanitize {
-		const urls = imageMap(work.images);
+	sanitizer(workImages: readonly WorkImage[]): Sanitize {
+		const urls = imageMap(workImages);
 		return (dirty) =>
 			sanitizeFragment(dirty, urls, (sha) => {
 				const img = this.images.get(sha);
@@ -643,10 +652,10 @@ function bookFiles(
 }
 
 /** AO3's Download#authors: the pseuds' bylines, sorted, as one name. */
-function authors(work: Work): string {
-	return work.anonymous
+function authors(creators: readonly WorkCreator[], anonymous: boolean): string {
+	return anonymous
 		? 'Anonymous'
-		: work.creators
+		: creators
 				.map(creatorName)
 				.toSorted((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()))
 				.join(', ') || 'Anonymous';
@@ -656,14 +665,14 @@ function authors(work: Work): string {
 export function epubFiles(book: Book): Map<string, string | Uint8Array> {
 	const { work } = book;
 	const images = new ImageUse(book.images);
-	const sanitize = images.sanitizer(work);
+	const sanitize = images.sanitizer(work.images);
 	const pages = workPages({ prefix: '', work, chapters: book.chapters }, sanitize);
 	// The first series with a part number, as AO3 passes ebook-convert.
 	const series = work.series.find((s) => s.position !== undefined);
 	const meta: BookMeta = {
 		identifier: ao3WorkUrl(work.id),
 		title: work.title,
-		creator: authors(work),
+		creator: authors(work.creators, work.anonymous),
 		subjects: work.tags.map((t) => t.name),
 		date: work.revised_on ?? work.published_on,
 		description: plainText(work.summary_html, sanitize),
@@ -687,4 +696,207 @@ function zipBook(files: Map<string, string | Uint8Array>, made: Date): Uint8Arra
 /** The work's EPUB, as the bytes of its zip. */
 export function buildEpub(book: Book): Uint8Array<ArrayBuffer> {
 	return zipBook(epubFiles(book), book.made);
+}
+
+/** A part of a series' book, in reading order. */
+export type SeriesPart =
+	/** A work with its text: its chapters, in order. */
+	| { kind: 'work'; position: number | undefined; work: Work; chapters: readonly Chapter[] }
+	/**
+	 * A part the book lacks: a part number no fetched work has, a work known only from a listing
+	 * blurb, or (`fetched`) a fetched work without text. `work` is that work, when known.
+	 */
+	| {
+			kind: 'missing';
+			position: number | undefined;
+			work: { id: number; title: string } | undefined;
+			fetched: boolean;
+	  };
+
+/** What goes into a series' EPUB. */
+export interface SeriesBook {
+	series: Series;
+	parts: readonly SeriesPart[];
+	/** The images to carry, by SHA-256, for every work. */
+	images: ReadonlyMap<string, BookImage>;
+	made: Date;
+}
+
+/** A part as the series preface and the contents name it: "Part 2: <title>", or the title. */
+function partName(position: number | undefined, title: string | undefined): string {
+	const part = position === undefined ? undefined : `Part ${String(position)}`;
+	return [part, title].filter((s) => s !== undefined).join(': ');
+}
+
+/** Why a part is missing, after its name. */
+function missingNote(m: Extract<SeriesPart, { kind: 'missing' }>): string {
+	return m.fetched ? "its text isn't in the mirror" : 'not in the mirror';
+}
+
+/** A series part's pages in the book: its first page, and the contents entry for them all. */
+interface PlacedPart {
+	part: SeriesPart;
+	href: string;
+	pages: BookPage[];
+	toc: TocEntry;
+}
+
+/** The page standing in for a part the book lacks, where that part would be. */
+function missingPage(
+	series: Series,
+	m: Extract<SeriesPart, { kind: 'missing' }>,
+	name: string,
+	title: string
+): BookPage {
+	const p = new Page(title, () => document.createDocumentFragment());
+	const url = m.work === undefined ? ao3SeriesUrl(series.id) : ao3WorkUrl(m.work.id);
+	p.add(
+		p.el(
+			'div',
+			{ class: 'meta' },
+			p.el('h2', {}, title),
+			p.el(
+				'p',
+				{ class: 'message' },
+				m.fetched ? "This work's text isn't in your mirror." : "This part isn't in your mirror."
+			),
+			p.el(
+				'p',
+				{ class: 'message' },
+				m.work === undefined ? 'Find it in the series on the ' : 'Read it on the ',
+				p.el('a', { href: archiveUrl }, archiveName),
+				' at ',
+				p.el('a', { href: url }, url),
+				'.'
+			)
+		)
+	);
+	return { name, title, content: p.file() };
+}
+
+/** Each part's pages, under unique file names: `wN-` for a work, `part-N.xhtml` for a gap. */
+function placeParts(book: SeriesBook, images: ImageUse): PlacedPart[] {
+	const names = new Set<string>();
+	return book.parts.map((part, i) => {
+		const name = partName(part.position, part.work?.title);
+		if (part.kind === 'work') {
+			const prefix = `w${String(part.work.id)}-`;
+			const pages = workPages({ prefix, work: part.work, chapters: part.chapters }, images.sanitizer(part.work.images));
+			const href = pages[0]?.name ?? '';
+			return { part, href, pages, toc: { title: name, href, children: flatToc(pages) } };
+		}
+		let file = part.position === undefined ? undefined : `part-${String(part.position)}.xhtml`;
+		if (file === undefined || names.has(file)) {
+			// No part number, or one shared with another gap: by the work, else by its place.
+			file = part.work === undefined ? `part-x${String(i + 1)}.xhtml` : `w${String(part.work.id)}-missing.xhtml`;
+		}
+		names.add(file);
+		const title = name === '' ? 'A part' : name;
+		const pg = missingPage(book.series, part, file, title);
+		return { part, href: file, pages: [pg], toc: { title: `${title} (${missingNote(part)})`, href: file, children: [] } };
+	});
+}
+
+/**
+ * The series' preface, after AO3's series page: where it was posted, its title, creators, dates,
+ * stats, description and notes, then its parts, each linking to its pages, the missing ones
+ * marked.
+ */
+function seriesPreface(series: Series, parts: readonly PlacedPart[], sanitize: Sanitize): BookPage {
+	const p = new Page(series.title, sanitize);
+	const url = ao3SeriesUrl(series.id);
+	const facts = p.el('dl', { class: 'tags' });
+	const item = (label: string, value: string) => {
+		facts.append(p.el('dt', {}, label), p.el('dd', {}, value));
+	};
+	if (series.begun_on !== undefined) {
+		item('Series Begun:', series.begun_on);
+	}
+	if (series.updated_on !== undefined) {
+		item('Series Updated:', series.updated_on);
+	}
+	const stats = [`Words: ${count.format(series.words)}`];
+	if (series.works_total !== null) {
+		stats.push(`Works: ${count.format(series.works_total)}`);
+	}
+	stats.push(`Complete: ${series.complete ? 'Yes' : 'No'}`);
+	item('Stats:', stats.join(' '));
+
+	const list = p.el('ul', { class: 'parts' });
+	for (const { part, href } of parts) {
+		const link = p.el('a', { href }, partName(part.position, part.work?.title) || 'A part');
+		list.append(
+			p.el(
+				'li',
+				{},
+				link,
+				part.kind === 'work' ? ` by ${byline(part.work)}` : ` (${missingNote(part)})`
+			)
+		);
+	}
+
+	p.add(
+		p.el(
+			'div',
+			{ id: 'preface' },
+			p.el('h2', { class: 'toc-heading' }, 'Preface'),
+			p.el(
+				'p',
+				{ class: 'message' },
+				p.el('b', {}, series.title),
+				p.el('br'),
+				'Posted originally on the ',
+				p.el('a', { href: archiveUrl }, archiveName),
+				' at ',
+				p.el('a', { href: url }, url),
+				'.'
+			),
+			p.el(
+				'div',
+				{ class: 'meta' },
+				p.el('h1', {}, series.title),
+				p.el('div', { class: 'byline' }, `by ${authorsInOrder(series.creators)}`),
+				facts,
+				...(series.summary_html === undefined ? [] : p.labelled('Description', series.summary_html)),
+				...(series.notes_html === undefined ? [] : p.labelled('Notes', series.notes_html)),
+				p.el('h2', {}, 'Works'),
+				list
+			)
+		)
+	);
+	return { name: 'preface.xhtml', title: 'Preface', content: p.file() };
+}
+
+/** The series' byline: its creators as stored, or Anonymous when none is. */
+function authorsInOrder(creators: readonly WorkCreator[]): string {
+	return creators.length === 0 ? 'Anonymous' : creators.map(creatorName).join(', ');
+}
+
+/** The series' EPUB's files, by path in the zip, in the order they go in. */
+export function seriesEpubFiles(book: SeriesBook): Map<string, string | Uint8Array> {
+	const { series } = book;
+	const images = new ImageUse(book.images);
+	// The series' own HTML has no images of its own in the mirror: any it has become the note.
+	const sanitize = images.sanitizer([]);
+	const parts = placeParts(book, images);
+	const preface = seriesPreface(series, parts, sanitize);
+	const pages = [preface, ...parts.flatMap((pp) => pp.pages)];
+	const toc: TocEntry[] = [{ title: preface.title, href: preface.name, children: [] }, ...parts.map((pp) => pp.toc)];
+	const works = book.parts.flatMap((pt) => (pt.kind === 'work' ? [pt.work] : []));
+	const meta: BookMeta = {
+		identifier: ao3SeriesUrl(series.id),
+		title: series.title,
+		creator: authors(series.creators, false),
+		subjects: [...new Set(works.flatMap((w) => w.tags.map((t) => t.name)))],
+		date: series.updated_on ?? series.begun_on,
+		description: plainText(series.summary_html, sanitize),
+		series: undefined,
+		made: book.made
+	};
+	return bookFiles(meta, pages, toc, images);
+}
+
+/** The series' EPUB, as the bytes of its zip. */
+export function buildSeriesEpub(book: SeriesBook): Uint8Array<ArrayBuffer> {
+	return zipBook(seriesEpubFiles(book), book.made);
 }
