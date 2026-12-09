@@ -88,14 +88,20 @@ test('login and account pages', async ({ page, server }) => {
 	await Promise.all([page.waitForEvent('download'), actions.getByRole('button', { name: 'Download EPUB' }).click()]);
 	await expect(actions.getByText('EPUB saved.')).toBeVisible();
 	await shoot(page, 'work-epub-saved', actions);
-	// The series' EPUB, from the work's metadata box (the book itself: epub.spec.ts).
-	const series = page.locator('dl.meta li').filter({ hasText: 'Fixture Series Partial' });
+	// The work's series page, from its metadata box: its parts with the missing ones, then its
+	// EPUB (the book itself: epub.spec.ts).
+	await page.locator('dl.meta').getByRole('link', { name: 'Fixture Series Partial' }).click();
+	await expect(page.getByRole('heading', { name: 'Fixture Series Partial', level: 1 })).toBeVisible();
+	await expect(page.getByText('Part 4: not in your mirror.')).toBeVisible();
+	await shoot(page, 'series');
+	const seriesActions = page.locator('p.actions').filter({ has: page.getByRole('button', { name: /series EPUB/ }) });
 	await Promise.all([
 		page.waitForEvent('download'),
-		series.getByRole('button', { name: 'Download series EPUB' }).click()
+		seriesActions.getByRole('button', { name: 'Download series EPUB' }).click()
 	]);
-	await expect(series.getByText('EPUB saved.')).toBeVisible();
-	await shoot(page, 'work-series-epub-saved', page.locator('dl.meta'));
+	await expect(seriesActions.getByText('EPUB saved.')).toBeVisible();
+	await shoot(page, 'series-epub-saved', seriesActions);
+	await page.goBack();
 
 	// The entire work: every chapter, and the work's end notes after them.
 	await page.getByRole('link', { name: 'Entire Work' }).click();

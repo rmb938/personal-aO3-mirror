@@ -35,6 +35,7 @@ type AccountKey =
 	| 'places'
 	| 'reading'
 	| 'epub'
+	| 'browse'
 	| 'screenshots'
 	| 'reset_both'
 	| 'reset_password'
