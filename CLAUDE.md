@@ -3,7 +3,8 @@
 Personal offline mirror of selected AO3 works. Go, single binary, SQLite, no external services.
 Full plan: `docs/plan.md`. Part 1 (scraper), Part 2 (API, `docs/part2-api.md`), Part 3
 (master key rotation, `docs/part3-key-rotation.md`) and Part 4 (web UI, `docs/part4-ui.md`) are
-done. Part 4b (browse, search, "mirror this URL") is planned in that file when it starts.
+done. Part 4b (browse, search, sources, "mirror this URL") is in progress: `docs/part4-ui.md`
+"Part 4b", stages 12 onwards.
 
 ## HARD RULE: Claude never reads fanworks
 
