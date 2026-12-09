@@ -45,6 +45,7 @@
  * OpenAPI spec version: v1
  */
 import { apiFetch } from './http.ts';
+import { queryParams } from './params.ts';
 export type ProblemErrorsItem = {
   detail: string;
   /** The query or path parameter at fault, when it is a declared name. */
@@ -3037,14 +3038,7 @@ export type queryWorksResponseError = (queryWorksResponseDefault) & {
 export type queryWorksResponse = (queryWorksResponseSuccess | queryWorksResponseError)
 
 export const getQueryWorksUrl = (params?: QueryWorksParams,) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-
-
-  });
-
-  const stringifiedParams = normalizedParams.toString();
+  const stringifiedParams = queryParams(params);
 
   return stringifiedParams.length > 0 ? `/api/v1/works?${stringifiedParams}` : `/api/v1/works`
 }
@@ -3272,14 +3266,7 @@ export type queryTagsResponseError = (queryTagsResponseDefault) & {
 export type queryTagsResponse = (queryTagsResponseSuccess | queryTagsResponseError)
 
 export const getQueryTagsUrl = (params?: QueryTagsParams,) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-
-
-  });
-
-  const stringifiedParams = normalizedParams.toString();
+  const stringifiedParams = queryParams(params);
 
   return stringifiedParams.length > 0 ? `/api/v1/tags?${stringifiedParams}` : `/api/v1/tags`
 }
@@ -3428,14 +3415,7 @@ export type queryTagWorksResponse = (queryTagWorksResponseSuccess | queryTagWork
 
 export const getQueryTagWorksUrl = (id: number,
     params?: QueryTagWorksParams,) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-
-
-  });
-
-  const stringifiedParams = normalizedParams.toString();
+  const stringifiedParams = queryParams(params);
 
   return stringifiedParams.length > 0 ? `/api/v1/tags/${id}/works?${stringifiedParams}` : `/api/v1/tags/${id}/works`
 }
@@ -3734,14 +3714,7 @@ export type queryCreatorsResponseError = (queryCreatorsResponseDefault) & {
 export type queryCreatorsResponse = (queryCreatorsResponseSuccess | queryCreatorsResponseError)
 
 export const getQueryCreatorsUrl = (params?: QueryCreatorsParams,) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-
-
-  });
-
-  const stringifiedParams = normalizedParams.toString();
+  const stringifiedParams = queryParams(params);
 
   return stringifiedParams.length > 0 ? `/api/v1/creators?${stringifiedParams}` : `/api/v1/creators`
 }
@@ -3887,14 +3860,7 @@ export type queryCreatorWorksResponse = (queryCreatorWorksResponseSuccess | quer
 
 export const getQueryCreatorWorksUrl = (id: number,
     params?: QueryCreatorWorksParams,) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-
-
-  });
-
-  const stringifiedParams = normalizedParams.toString();
+  const stringifiedParams = queryParams(params);
 
   return stringifiedParams.length > 0 ? `/api/v1/creators/${id}/works?${stringifiedParams}` : `/api/v1/creators/${id}/works`
 }
@@ -4037,14 +4003,7 @@ export type queryCollectionWorksResponse = (queryCollectionWorksResponseSuccess 
 
 export const getQueryCollectionWorksUrl = (id: number,
     params?: QueryCollectionWorksParams,) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-
-
-  });
-
-  const stringifiedParams = normalizedParams.toString();
+  const stringifiedParams = queryParams(params);
 
   return stringifiedParams.length > 0 ? `/api/v1/collections/${id}/works?${stringifiedParams}` : `/api/v1/collections/${id}/works`
 }
