@@ -808,12 +808,135 @@ Stages 1–2 are Go only; 3 onwards add the UI. Each stage keeps `make check` gr
   `go tool goreleaser`), so Dependabot keeps it current; it adds many indirect requirements to
   go.mod, none of them in the binary's build beyond minor bumps of shared modules.
 
-### Part 4b (later, planned when it starts)
+### Part 4b — browse, search, sources
 
-Browse and search (tag, fandom, series, creator and collection pages; AO3-style filters;
-QUERY search), "mirror this URL" (source add), sources/jobs/status pages. Nice to have: open
-a pasted AO3 chapter link (`/works/N/chapters/<AO3 chapter ID>`) at its position, through the
-work's chapter list (8b addresses chapters by position).
+Browse and search (tag, fandom, series, creator and collection pages; AO3-style sort and
+filter; QUERY search), "mirror this URL" (source add), read-only sources/jobs/status pages, and
+opening a pasted AO3 link (work, chapter, tag, series, creator, collection) at its local page.
+Same workflow as Part 4: one PR per stage, `/clear` between, the session stops for review.
+
+#### Decisions made with the user (2026-12-09)
+
+| Topic | Decision |
+|---|---|
+| Source management | Read-only. Sources, jobs and status are view-only pages; the UI's one write is adding a source (`POST /sources`). Pause, resume, cancel, confirm, refresh, edit and delete stay admin-socket (CLI) only; a large add waiting for confirmation shows the `ao3mirror source confirm <id>` command to run. |
+| Pasted AO3 links | One box that opens the local copy when it is mirrored and offers to mirror it otherwise. A new Go route parses the URL with `ao3url` (one parser, no TypeScript port) and returns the local IDs. Covers AO3 chapter links (`/works/N/chapters/C`, `/chapters/C`) through the stored chapter IDs. |
+| Search state | In the URL query string, so Back, reload and bookmarks work. A reload sends it to `serve`, whose UI chain logs only the route `/*`, and through Cloudflare, which already sees API bodies. Tags are in it as IDs, never names. |
+| Filters | Everything `QUERY /works` takes, on every works list (all works, tag, creator, collection): `q`, sort and direction, include/exclude tags (a name picker over `QUERY /tags`), complete, crossover, single chapter, fetched, language, statuses, the five count ranges, revised and published dates. |
+
+#### Design
+
+- **Pages** (all in the `(app)` group, so all need a session):
+
+  | Path | Shows | API |
+  |---|---|---|
+  | `/` | every work, with sort and filter | `GET` / `QUERY /works` |
+  | `/series/[id]` | series header, parts in order, series EPUB, mirror | `GET /series/{id}`, `/series/{id}/works` |
+  | `/tags/[id]` | tag header and relations, its works with sort and filter | `GET /tags/{id}`, `GET` / `QUERY /tags/{id}/works` |
+  | `/tags` | tag search (name, types, canonical) | `QUERY /tags` |
+  | `/media`, `/media/[id]` | fandoms by medium, as AO3's Fandoms menu | `GET /media`, `/media/{id}/fandoms` |
+  | `/creators/[id]`, `/creators` | a creator's works; creator search | `GET /creators/{id}`, `GET` / `QUERY /creators/{id}/works`, `QUERY /creators` |
+  | `/collections/[id]` | a collection's works | `GET /collections/{id}`, `GET` / `QUERY /collections/{id}/works` |
+  | `/sources`, `/sources/[id]` | sources, one source and its jobs | `GET /sources`, `/sources/{id}`, `/jobs?source_id=` |
+  | `/sources/new` | add a source (`?url=` prefills it) | `POST /sources` |
+  | `/source-adds/[job_id]` | where a queued add stands (a reload keeps it) | `GET /source-adds/{job_id}` |
+  | `/jobs`, `/jobs/[id]` | jobs with state/kind/source filters; one job | `GET /jobs`, `/jobs/{id}` |
+  | `/status` | daemon, queue and progress overview | `GET /status` |
+
+- **Navigation.** A second header row (wrapping on phones): Works, Fandoms, Tags, Creators,
+  Sources, Status. The "Open an AO3 link" box sits on the home page and on `/sources/new`, not
+  in the header. Every tag, creator, series and collection name in a blurb or work header
+  becomes a link as its page lands (they are plain text today: `WorkMeta`, `Byline`).
+- **Works lists** share one component: the blurbs, the total, a pager that keeps the other
+  query params, loading and error states, and the "Sort and filter" panel (collapsed on phones,
+  beside the list on wide screens, as AO3's sidebar). With no filter set the list uses the
+  `GET` route; otherwise `QUERY` (the search rate limit, `search_per_min` 30 by default).
+  Search runs on submit only, never per keystroke.
+- **Filter state** is a pure TS module (`#lib/search/`, unit tested): URL params ⇄ the
+  `WorkQuery` body. Param names: `q`, `sort`, `direction`, `tag` and `exclude_tag`
+  (repeated IDs), `complete`, `crossover`, `single_chapter`, `fetched` (`1`/`0`), `language`,
+  `status` (repeated), `words_min` … `bookmarks_max`, `revised_from` … `published_to`, `page`.
+  Its caps are the API's (20 tags each, 256-rune `q`, ranges, `best_match` only with `q`), so
+  a URL it accepts never gets a 422; a value it rejects is dropped and the URL rewritten
+  (`replaceState`) with a short notice. A 422 or 400 that still comes back is shown through
+  `describeFailure`.
+- **Tag picker.** Typing a name (2+ characters, 300 ms debounce) runs `QUERY /tags` with the
+  name, at most 10 results, canonical first; picking one adds its ID. Chosen tags show as
+  chips with their names, loaded for the URL's IDs by `QUERY /tags` with a new `ids` filter
+  (stage 14b-1). The picker and the searches share the search budget; a 429 shows "Searching
+  too fast, try again in a moment" with `Retry-After`. If that proves too tight in use, the
+  user raises `search_per_min` (no separate budget planned).
+- **Mirror flow** (`/sources/new`): the URL, plus order, priority and poll interval under
+  "More options". `201` (a single work) opens the work page; `202` goes to
+  `/source-adds/[job_id]`, which polls `GET /source-adds/{job_id}` (every 3 s while visible,
+  stopping on a final state) and links the source when done; `409 already-exists` links the
+  existing source (its `Location`); a source left `pending_confirm` shows its size estimate
+  and the CLI confirm command. "Mirror this on AO3" buttons on the series, tag, creator and
+  collection pages open `/sources/new?url=<mirror_source_url>`.
+- **Seed.** `internal/e2eseed` grows as stages need it, lorem and fixture names only: tag
+  relations (a medium over the fandom, a meta and a sub tag, a synonym), a second creator
+  pseud and collection, enough blurb-only works to need a second page (existing tests that
+  count works move to the seeded constants), sources in each state with jobs, a done and a
+  queued source add, and one waiting for confirmation. `ui-server` runs no scheduler, so
+  seeded jobs stay as seeded.
+
+#### Stages
+
+- [ ] **12. This plan.** Plus the status line in CLAUDE.md.
+- [ ] **13. Browse pages.**
+  - [ ] **13a. Works list component (refactor).** The home page's list and pager become
+    `#lib/works/WorkList.svelte`, taking a loader `(page) => Promise<WorkList response>`; the
+    pager keeps other query params. No visible change.
+  - [ ] **13b. Series page.** Header (title, creators, summary and notes through
+    `TrustedHtml`, dates, words, bookmarks, complete, "N of M parts mirrored", missing parts),
+    the parts in order (blurbs; a placeholder line for a known but unfetched part), and the
+    series EPUB button, which moves here from `WorkMeta` (the work's series line links here).
+  - [ ] **13c. Tag page.** Header (type, canonical or not, "made a synonym of" link, parents,
+    meta tags, sub tags, synonyms and children as linked groups with "and N more"), then the
+    tag's works (`GET /tags/{id}/works`). Tags in `WorkMeta` and blurbs link here.
+  - [ ] **13d. Creator and collection pages.** Header (pseud and user / title and name, works
+    count) and works. `Byline` and `WorkMeta`'s collections link here.
+  - [ ] **13e. Fandoms.** `/media` (each medium, its top five fandoms, "all N fandoms") and
+    `/media/[id]` (fandoms by name or uses, paged; each links to its tag page). The header
+    nav row arrives here.
+- [ ] **14. Sort, filter and search.**
+  - [ ] **14a. Filter state and the simple filters.** The `#lib/search/` module and the panel
+    with `q`, sort, direction and the yes/no/either filters, on every works list (`GET` →
+    `QUERY` when filtered).
+  - [ ] **14b-1. `ids` on `QUERY /tags` (Go).** 1 to 100 distinct IDs, as `GET /works?ids`
+    (9c-a); store, request, validation, leak sample, OpenAPI, `make generate`.
+  - [ ] **14b-2. Tag include/exclude.** The picker and chips; a tag page's "Filter works with
+    this tag" adds it on `/`.
+  - [ ] **14c. Ranges, dates, language, statuses.** The rest of `WorkQuery`.
+  - [ ] **14d. Tag and creator search pages.** `/tags` (name, types, canonical, sort by name
+    or uses) and `/creators` (name, sort by name or works).
+- [ ] **15. Sources, jobs, status (read-only).**
+  - [ ] **15a. Status and sources.** `/status`; `/sources` (paged, state, counts, next poll);
+    `/sources/[id]` (every field, backfill progress, last error, its recent jobs).
+  - [ ] **15b. Jobs.** `/jobs` (state, kind and source filters in the URL, paged) and
+    `/jobs/[id]`.
+- [ ] **16. Mirror and open links.**
+  - [ ] **16a. `mirror_source_url` on tags (Go).** `dto.Tag` gains it (`ao3url.BasePath` of the
+    tag source), hashed like the others; OpenAPI, `make generate`.
+  - [ ] **16b. Add a source.** `/sources/new` and `/source-adds/[job_id]` ("Mirror flow"
+    above), and the "Mirror this on AO3" buttons.
+  - [ ] **16c. Resolve an AO3 link (Go).** `QUERY /api/v1/ao3-links` (name settled in the
+    stage) with body `{url}`: 200 with the URL's `kind` (an `ao3url.Kind`, or `chapter`) and
+    the local IDs that exist (`work_id` and `chapter_position`, `tag_id`, `series_id`,
+    `creator_id`, `collection_id`), plus `mirrorable` (false for a bare `/chapters/C` whose
+    work isn't stored). A URL `ao3url.Parse` rejects is the source add's 422 at `/url` with
+    the same details, except `/chapters/C`, which is looked up by stored chapter ID. A user URL
+    resolves to the pseud named like the login (AO3's default pseud). Listing filters in the
+    URL are ignored for the local page. New store reads: creator by login and pseud,
+    collection by name, chapter by AO3 chapter ID (with indexes if the plans need them). The
+    URL is free text, so reveal-only (400 hashed); the search rate limit; never logged; only
+    IDs and enums in the response. Leak sample, OpenAPI, `make generate`.
+  - [ ] **16d. The "Open an AO3 link" box.** On `/` and `/sources/new`: opens the local page
+    (a chapter at its position), or offers "Not in the mirror yet. Mirror it?" leading to
+    `/sources/new?url=`.
+
+Each UI stage adds Playwright tests and screenshots of its new pages and states (seeded
+content only). Run `make deadcode` after 16d.
 
 ## Verification
 
