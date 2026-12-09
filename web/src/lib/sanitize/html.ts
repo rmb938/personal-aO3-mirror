@@ -28,7 +28,7 @@ import {
  * The sanitizer's Trusted Types policy. The UI's CSP (internal/web/ui) allows exactly this name
  * and Svelte's, each created once, so nothing else can make a TrustedHTML.
  */
-export const policyName = 'ao3mirror-html';
+const policyName = 'ao3mirror-html';
 
 /** The class of the text left where an image that isn't mirrored was. */
 export const missingImageClass = 'ao3m-missing-image';

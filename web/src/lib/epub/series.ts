@@ -14,7 +14,7 @@ export type Slot =
 	| { kind: 'missing'; position: number | undefined; work: { id: number; title: string } | undefined };
 
 /** The work's part number in the series, when known. */
-export function partNumber(blurb: WorkBlurb, seriesId: number): number | undefined {
+function partNumber(blurb: WorkBlurb, seriesId: number): number | undefined {
 	return blurb.series.find((s) => s.id === seriesId)?.position;
 }
 
