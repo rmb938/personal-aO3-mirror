@@ -104,7 +104,13 @@ export function sanitizeFragment(dirty: string, images: ImageMap, src: ImageSrc)
 	const p = purifier();
 	call = { images, src, imageSrcs: new Set() };
 	try {
-		return p.purify.sanitize(dirty, { ...p.config, RETURN_DOM_FRAGMENT: true });
+		const fragment = p.purify.sanitize(dirty, { ...p.config, RETURN_DOM_FRAGMENT: true });
+		// DOMPurify gives null only when the input can't be parsed (malformed XHTML); the
+		// default text/html parser used here always parses, so this is never expected.
+		if (fragment === null) {
+			throw new TypeError('DOMPurify could not parse the work HTML');
+		}
+		return fragment;
 	} finally {
 		call = undefined;
 	}

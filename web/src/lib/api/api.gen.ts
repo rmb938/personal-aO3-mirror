@@ -2226,6 +2226,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export type getHealthzResponse200 = {
   data: Health
   status: 200
@@ -2415,9 +2421,7 @@ export const addSource = async (sourceAddRequest: SourceAddRequest, options?: Pa
   return apiFetch<addSourceResponse>(getAddSourceUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(sourceAddRequest)
+    ...jsonRequestOptions('POST', sourceAddRequest, options?.headers)
   }
 );}
 
@@ -2505,9 +2509,7 @@ export const setSourceSettings = async (id: number,
   return apiFetch<setSourceSettingsResponse>(getSetSourceSettingsUrl(id),
   {
     ...options,
-    method: 'PATCH',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(sourceSettingsRequest)
+    ...jsonRequestOptions('PATCH', sourceSettingsRequest, options?.headers)
   }
 );}
 
@@ -2773,9 +2775,7 @@ export const refreshSource = async (id: number,
   return apiFetch<refreshSourceResponse>(getRefreshSourceUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(sourceRefreshRequest)
+    ...jsonRequestOptions('POST', sourceRefreshRequest, options?.headers)
   }
 );}
 
@@ -3063,9 +3063,7 @@ export const queryWorks = async (workQueryRequest: WorkQueryRequest,
   return apiFetch<queryWorksResponse>(getQueryWorksUrl(params),
   {
     ...options,
-    method: 'QUERY',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(workQueryRequest)
+    ...jsonRequestOptions('QUERY', workQueryRequest, options?.headers)
   }
 );}
 
@@ -3301,9 +3299,7 @@ export const queryTags = async (tagQueryRequest: TagQueryRequest,
   return apiFetch<queryTagsResponse>(getQueryTagsUrl(params),
   {
     ...options,
-    method: 'QUERY',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(tagQueryRequest)
+    ...jsonRequestOptions('QUERY', tagQueryRequest, options?.headers)
   }
 );}
 
@@ -3456,9 +3452,7 @@ export const queryTagWorks = async (id: number,
   return apiFetch<queryTagWorksResponse>(getQueryTagWorksUrl(id,params),
   {
     ...options,
-    method: 'QUERY',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(workQueryRequest)
+    ...jsonRequestOptions('QUERY', workQueryRequest, options?.headers)
   }
 );}
 
@@ -3767,9 +3761,7 @@ export const queryCreators = async (creatorQueryRequest: CreatorQueryRequest,
   return apiFetch<queryCreatorsResponse>(getQueryCreatorsUrl(params),
   {
     ...options,
-    method: 'QUERY',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(creatorQueryRequest)
+    ...jsonRequestOptions('QUERY', creatorQueryRequest, options?.headers)
   }
 );}
 
@@ -3919,9 +3911,7 @@ export const queryCreatorWorks = async (id: number,
   return apiFetch<queryCreatorWorksResponse>(getQueryCreatorWorksUrl(id,params),
   {
     ...options,
-    method: 'QUERY',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(workQueryRequest)
+    ...jsonRequestOptions('QUERY', workQueryRequest, options?.headers)
   }
 );}
 
@@ -4071,9 +4061,7 @@ export const queryCollectionWorks = async (id: number,
   return apiFetch<queryCollectionWorksResponse>(getQueryCollectionWorksUrl(id,params),
   {
     ...options,
-    method: 'QUERY',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(workQueryRequest)
+    ...jsonRequestOptions('QUERY', workQueryRequest, options?.headers)
   }
 );}
 
@@ -4258,9 +4246,7 @@ export const signup = async (signupRequest: SignupRequest, options?: Parameters<
   return apiFetch<signupResponse>(getSignupUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(signupRequest)
+    ...jsonRequestOptions('POST', signupRequest, options?.headers)
   }
 );}
 
@@ -4304,9 +4290,7 @@ export const confirmSignup = async (confirmEnrollmentRequest: ConfirmEnrollmentR
   return apiFetch<confirmSignupResponse>(getConfirmSignupUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(confirmEnrollmentRequest)
+    ...jsonRequestOptions('POST', confirmEnrollmentRequest, options?.headers)
   }
 );}
 
@@ -4351,9 +4335,7 @@ export const startReset = async (resetRequest: ResetRequest, options?: Parameter
   return apiFetch<startResetResponse>(getStartResetUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(resetRequest)
+    ...jsonRequestOptions('POST', resetRequest, options?.headers)
   }
 );}
 
@@ -4401,9 +4383,7 @@ export const confirmReset = async (confirmEnrollmentRequest: ConfirmEnrollmentRe
   return apiFetch<confirmResetResponse>(getConfirmResetUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(confirmEnrollmentRequest)
+    ...jsonRequestOptions('POST', confirmEnrollmentRequest, options?.headers)
   }
 );}
 
@@ -4452,9 +4432,7 @@ export const login = async (loginRequest: LoginRequest, options?: Parameters<typ
   return apiFetch<loginResponse>(getLoginUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(loginRequest)
+    ...jsonRequestOptions('POST', loginRequest, options?.headers)
   }
 );}
 
@@ -4507,9 +4485,7 @@ export const loginTOTP = async (loginTOTPRequest: LoginTOTPRequest, options?: Pa
   return apiFetch<loginTOTPResponse>(getLoginTOTPUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(loginTOTPRequest)
+    ...jsonRequestOptions('POST', loginTOTPRequest, options?.headers)
   }
 );}
 
@@ -4563,9 +4539,7 @@ export const refresh = async (refreshRequest: RefreshRequest, options?: Paramete
   return apiFetch<refreshResponse>(getRefreshUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(refreshRequest)
+    ...jsonRequestOptions('POST', refreshRequest, options?.headers)
   }
 );}
 
@@ -4700,9 +4674,7 @@ export const changePassword = async (changePasswordRequest: ChangePasswordReques
   return apiFetch<changePasswordResponse>(getChangePasswordUrl(),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(changePasswordRequest)
+    ...jsonRequestOptions('PUT', changePasswordRequest, options?.headers)
   }
 );}
 
@@ -4746,9 +4718,7 @@ export const regenerateRecoveryCodes = async (regenerateRecoveryCodesRequest: Re
   return apiFetch<regenerateRecoveryCodesResponse>(getRegenerateRecoveryCodesUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(regenerateRecoveryCodesRequest)
+    ...jsonRequestOptions('POST', regenerateRecoveryCodesRequest, options?.headers)
   }
 );}
 
@@ -4881,9 +4851,7 @@ export const createInvite = async (createInviteRequest: CreateInviteRequest, opt
   return apiFetch<createInviteResponse>(getCreateInviteUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createInviteRequest)
+    ...jsonRequestOptions('POST', createInviteRequest, options?.headers)
   }
 );}
 
@@ -5188,9 +5156,7 @@ export const createReset = async (id: number,
   return apiFetch<createResetResponse>(getCreateResetUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createResetRequest)
+    ...jsonRequestOptions('POST', createResetRequest, options?.headers)
   }
 );}
 
@@ -5415,8 +5381,6 @@ export const backup = async (backupRequest: BackupRequest, options?: Parameters<
   return apiFetch<backupResponse>(getBackupUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(backupRequest)
+    ...jsonRequestOptions('POST', backupRequest, options?.headers)
   }
 );}
