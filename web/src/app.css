@@ -98,6 +98,25 @@ a {
 	color: var(--color-accent);
 }
 
+/*
+	Tag links, as AO3's: in the text colour, so a long tag list stays easy to read, with the
+	accent filling in behind the one under the pointer or keyboard focus, so it's clear which tag
+	is about to open. A dotted underline still marks them as links. Used wherever tags are listed
+	(a work's metadata box, blurbs, tag pages).
+*/
+a.tag-link {
+	color: var(--color-text);
+	text-decoration: underline dotted var(--color-muted);
+	text-underline-offset: 0.2em;
+}
+
+a.tag-link:hover,
+a.tag-link:focus-visible {
+	color: var(--color-background);
+	background: var(--color-accent);
+	text-decoration: none;
+}
+
 .app {
 	display: contents;
 }

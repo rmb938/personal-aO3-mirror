@@ -57,6 +57,8 @@ type Seeded struct {
 	Links  map[string]string `json:"links"`
 	Works  []int64           `json:"works"`
 	Series []int64           `json:"series"`
+	// Tags are the IDs of the tags the browse tests open, by (fixture) tag name.
+	Tags map[string]int64 `json:"tags"`
 }
 
 // Accounts are the seeded accounts' keys in Seeded.Accounts, each for one group of tests, so a
@@ -141,7 +143,8 @@ func Seed(ctx context.Context, dirs Dirs, log *slog.Logger) (Seeded, error) {
 		return Seeded{}, err
 	}
 	now := time.Now()
-	if err := seedContent(ctx, dirs, log, now); err != nil {
+	tags, err := seedContent(ctx, dirs, log, now)
+	if err != nil {
 		return Seeded{}, fmt.Errorf("seed content: %w", err)
 	}
 	accs, links, err := seedAccounts(ctx, dirs, log, now)
@@ -153,6 +156,7 @@ func Seed(ctx context.Context, dirs Dirs, log *slog.Logger) (Seeded, error) {
 		Links:    links,
 		Works:    []int64{WorkChaptered, WorkOneShot, WorkAnonymous, WorkHostile},
 		Series:   []int64{SeriesPartial},
+		Tags:     tags,
 	}, nil
 }
 
@@ -173,22 +177,23 @@ func requireEmpty(dir *os.Root) (err error) {
 	return nil
 }
 
-// seedContent writes the works, the series and the images.
-func seedContent(ctx context.Context, dirs Dirs, log *slog.Logger, now time.Time) (err error) {
+// seedContent writes the works, the series, the images and the tags' relations, and returns
+// the tag IDs tests open (seedTags).
+func seedContent(ctx context.Context, dirs Dirs, log *slog.Logger, now time.Time) (tags map[string]int64, err error) {
 	st, err := store.Open(ctx, dirs.Data, store.Options{Logger: log})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer func() { err = errors.Join(err, st.Close()) }()
 	imageDir, err := rootdirs.Sub(dirs.Data, dirs.Images, 0o750)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer func() { err = errors.Join(err, imageDir.Close()) }()
 
 	pngBody, err := fixturePNG()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	images := map[string]storedImage{
 		imagePNG: {body: pngBody, contentType: "image/png"},
@@ -196,10 +201,10 @@ func seedContent(ctx context.Context, dirs Dirs, log *slog.Logger, now time.Time
 	}
 	for _, img := range images {
 		if err := img.write(imageDir); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return st.InTx(ctx, func(ctx context.Context, tx *store.Tx) error {
+	err = st.InTx(ctx, func(ctx context.Context, tx *store.Tx) error {
 		for _, w := range works() {
 			if _, err := tx.PutWorkContent(ctx, w.ID, w.Chapters, w.SkinCSS); err != nil {
 				return err
@@ -241,8 +246,51 @@ func seedContent(ctx context.Context, dirs Dirs, log *slog.Logger, now time.Time
 		if done != len(images) {
 			return fmt.Errorf("marked %d images downloaded, want %d", done, len(images))
 		}
-		return nil
+		tags, err = seedTags(ctx, tx)
+		return err
 	})
+	if err != nil {
+		return nil, err
+	}
+	return tags, nil
+}
+
+// tagInfo is what the seed records as read from each tag's AO3 page, by tag name. Fixture
+// Fandom has every kind of relation: a medium over it, a meta tag, a sub tag (on WorkHostile),
+// a synonym and a child (Fixture Character A). The other work tags stay unread.
+var tagInfo = []struct {
+	name string
+	info store.TagInfoUpdate
+}{
+	{"Fixture Fandom", store.TagInfoUpdate{Type: model.TagFandom, Canonical: true, Parents: []string{"Fixture Media"},
+		MetaTags: []string{"Fixture Meta Fandom"}, Synonyms: []string{"Fixture Fandom Synonym"}}},
+	{"Fixture Sub Fandom", store.TagInfoUpdate{Type: model.TagFandom, Canonical: true, Parents: []string{"Fixture Media"},
+		MetaTags: []string{"Fixture Fandom"}}},
+	{"Fixture Character A", store.TagInfoUpdate{Type: model.TagCharacter, Canonical: true,
+		Parents: []string{"Fixture Fandom"}}},
+}
+
+// seedTags records tagInfo and returns the IDs of the tags tests open, by tag name.
+func seedTags(ctx context.Context, tx *store.Tx) (map[string]int64, error) {
+	for _, t := range tagInfo {
+		tag, err := tx.TagByName(ctx, t.name)
+		if err != nil {
+			return nil, fmt.Errorf("tag %q: %w", t.name, err)
+		}
+		if err := tx.UpdateTagInfo(ctx, tag.ID, t.info); err != nil {
+			return nil, err
+		}
+	}
+	ids := map[string]int64{}
+	for _, name := range []string{"Fixture Fandom", "Fixture Sub Fandom", "Fixture Fandom Synonym",
+		"Fixture Character A", "Fixture Freeform Two"} {
+		tag, err := tx.TagByName(ctx, name)
+		if err != nil {
+			return nil, fmt.Errorf("tag %q: %w", name, err)
+		}
+		ids[name] = tag.ID
+	}
+	return ids, nil
 }
 
 // storedImage is a downloaded image's bytes and stored content type.
@@ -510,7 +558,8 @@ func works() []model.Work {
 			NotesHTML:   `<p>Fixture notes.</p><img src="x" onerror="window.__ao3mirrorXSS = 'notes'">`,
 			Language:    "English", Words: 2100, ChaptersPosted: 2, ChaptersExpected: 2, Complete: true,
 			Published: "2025-02-03", Revised: "2025-02-10", Stats: model.Stats{Kudos: 12, Hits: 300, Comments: 2},
-			Tags:        tags(model.Tag{Type: model.TagFreeform, Name: "Fixture Freeform Two"}),
+			Tags: tags(model.Tag{Type: model.TagFandom, Name: "Fixture Sub Fandom"},
+				model.Tag{Type: model.TagFreeform, Name: "Fixture Freeform Two"}),
 			Collections: []model.Collection{{Name: "fixture_collection", Title: "Fixture Collection"}},
 			Chapters: []model.Chapter{
 				{ID: 100401, Position: 1, Title: "Fixture Chapter Calm", BodyHTML: paragraphs(4)},

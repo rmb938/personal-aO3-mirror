@@ -906,9 +906,19 @@ Same workflow as Part 4: one PR per stage, `/clear` between, the session stops f
     always, with the work page's partial-series banner. The work page's series line and its
     banner link here. Playwright (`tests/browse.spec.ts`, a new seeded `browse` account)
     covers the page, paging (with the API's missing parts raised), the links and a 404.
-  - [ ] **13c. Tag page.** Header (type, canonical or not, "made a synonym of" link, parents,
+  - [x] **13c. Tag page.** Header (type, canonical or not, "made a synonym of" link, parents,
     meta tags, sub tags, synonyms and children as linked groups with "and N more"), then the
     tag's works (`GET /tags/{id}/works`). Tags in `WorkMeta` and blurbs link here.
+    As built: `/tags/[id=id]` follows AO3's tags/show wording and order ("This tag belongs to
+    the Fandom Category. It's a canonical tag.", Mergers, then parent tags, tags with the same
+    meaning, metatags, subtags and child tags), from `#lib/tags/relations.ts` (unit-tested). A
+    group is labelled with its type only where the relation mixes types or isn't the tag's
+    own; a tag whose AO3 page wasn't read gets a banner saying its relations aren't known. The
+    works list is the shared `WorkList` over `GET /tags/{id}/works`. The seed records tag info
+    (`seedTags`): Fixture Fandom has a medium, a meta tag, a sub tag (Fixture Sub Fandom, on
+    the hostile work), a synonym and a child (Fixture Character A); `Seeded.tags` gives their
+    IDs by name. Playwright covers the page, the synonym and sub tag pages, the links from a
+    work and a blurb, "and N more" (with the API's total raised) and a 404.
   - [ ] **13d. Creator and collection pages.** Header (pseud and user / title and name, works
     count) and works. `Byline` and `WorkMeta`'s collections link here.
   - [ ] **13e. Fandoms.** `/media` (each medium, its top five fandoms, "all N fandoms") and

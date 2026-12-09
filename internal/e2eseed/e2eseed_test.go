@@ -63,6 +63,20 @@ func TestSeed(t *testing.T) {
 			statuses[img.Status]++
 		}
 		assert.Equal(t, map[string]int{store.ImageOK: 2, store.ImageQueued: 1}, statuses)
+
+		// Fixture Fandom has one tag of each relation; its synonym points back at it.
+		fandom := seeded.Tags["Fixture Fandom"]
+		require.NotZero(t, fandom)
+		for _, rel := range []store.TagRelation{store.TagParents, store.TagChildren, store.TagMetaTags,
+			store.TagSubTags, store.TagSynonyms} {
+			groups, err := tx.RelatedTags(ctx, fandom, rel, 10)
+			require.NoError(t, err)
+			require.Len(t, groups, 1, "relation %d", rel)
+			assert.Equal(t, 1, groups[0].Total, "relation %d", rel)
+		}
+		syn, err := tx.TagInfoByID(ctx, seeded.Tags["Fixture Fandom Synonym"])
+		require.NoError(t, err)
+		assert.Equal(t, fandom, syn.MergerID)
 		return nil
 	}))
 }

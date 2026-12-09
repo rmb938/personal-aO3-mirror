@@ -17,6 +17,15 @@ const tagGroups: readonly { type: TagType; label: string; plural: string }[] = [
 	{ type: 'Unknown', label: 'Other Tag', plural: 'Other Tags' }
 ];
 
+/**
+ * A tag type's label as AO3 shows it ("Additional Tags" for freeforms), plural unless `count` is
+ * 1. A type this UI doesn't know yet reads as the other tags.
+ */
+export function tagTypeLabel(type: TagType, count: number): string {
+	const g = tagGroups.find((x) => x.type === type) ?? { label: 'Other Tag', plural: 'Other Tags' };
+	return count === 1 ? g.label : g.plural;
+}
+
 /** One group of a work's tags, ready to show. */
 export interface TagGroup {
 	type: TagType;

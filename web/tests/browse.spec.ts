@@ -3,9 +3,9 @@ import type { Page } from '@playwright/test';
 import { expect, problems, type Server, test } from './fixtures';
 import { signIn } from './signin';
 
-// The browse pages (docs/part4-ui.md Part 4b stage 13): a series' page so far, over the seeded
-// works and series (internal/e2eseed). Each test signs the `browse` account in with its own
-// recovery code.
+// The browse pages (docs/part4-ui.md Part 4b stage 13): series and tag pages so far, over the
+// seeded works, series and tags (internal/e2eseed). Each test signs the `browse` account in
+// with its own recovery code.
 
 /** Signs in and starts collecting what the page logs: from here on there must be nothing. */
 async function signedIn(page: Page, server: Server, code: number): Promise<string[]> {
@@ -129,5 +129,127 @@ test('a series the mirror lacks says so', async ({ page, server }) => {
 	await page.goto('/series/999999');
 	await expect(page.getByRole('alert')).toHaveText("This series isn't in your mirror.");
 	await expect(page).toHaveTitle('Series · ao3mirror');
+	expect(seen).toEqual([failedLoad(404)]);
+});
+
+/** A seeded tag's ID (internal/e2eseed seedTags). */
+function tagId(server: Server, name: string): number {
+	const id = server.tags[name];
+	if (id === undefined) {
+		throw new Error(`the seed has no tag ${name}`);
+	}
+	return id;
+}
+
+/** A tag page's related tags under one heading ("Metatags:"). */
+function relation(page: Page, heading: string) {
+	return page.getByRole('region', { name: heading });
+}
+
+test("a tag's page: what kind it is, its related tags and its works", async ({ page, server }) => {
+	const seen = await signedIn(page, server, 4);
+	await page.goto(`/tags/${String(tagId(server, 'Fixture Fandom'))}`);
+	await expect(page).toHaveTitle('Fixture Fandom · ao3mirror');
+	await expect(page.getByRole('heading', { name: 'Fixture Fandom', level: 1 })).toBeVisible();
+	await expect(page.getByText("This tag belongs to the Fandom Category. It's a canonical tag.")).toBeVisible();
+	await expect(page.getByRole('note')).toHaveCount(0);
+
+	await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+		'Parent tags (more general):',
+		'Tags with the same meaning:',
+		'Metatags:',
+		'Subtags:',
+		'Child tags (more specific):',
+		'Works',
+		// The blurbs' titles.
+		'Fixture Work Chaptered',
+		'Fixture Work Anonymous',
+		'Fixture Work One-Shot',
+		'Fixture Work Hostile'
+	]);
+	// A group is labelled with its type only where that isn't the tag's own.
+	await expect(relation(page, 'Parent tags (more general)').getByRole('list', { name: 'Media' })).toHaveText(
+		'Fixture Media'
+	);
+	await expect(relation(page, 'Tags with the same meaning').getByRole('listitem')).toHaveText('Fixture Fandom Synonym');
+	await expect(relation(page, 'Metatags').getByRole('listitem')).toHaveText('Fixture Meta Fandom');
+	await expect(relation(page, 'Subtags').getByRole('link')).toHaveAttribute(
+		'href',
+		`/tags/${String(tagId(server, 'Fixture Sub Fandom'))}`
+	);
+	await expect(relation(page, 'Child tags (more specific)').getByRole('list', { name: 'Character' })).toHaveText(
+		'Fixture Character A'
+	);
+	await expect(page.getByText('4 works')).toBeVisible();
+	expect(seen).toEqual([]);
+});
+
+test("a synonym's page links what it was merged into; a sub tag's lists only its works", async ({ page, server }) => {
+	const seen = await signedIn(page, server, 5);
+	await page.goto(`/tags/${String(tagId(server, 'Fixture Fandom'))}`);
+	await relation(page, 'Tags with the same meaning').getByRole('link', { name: 'Fixture Fandom Synonym' }).click();
+	await expect(page).toHaveURL(`/tags/${String(tagId(server, 'Fixture Fandom Synonym'))}`);
+	await expect(page.getByText('This tag belongs to the Fandom Category.', { exact: true })).toBeVisible();
+	// The synonym's own AO3 page was never read: AO3's merge was seen from the other side.
+	await expect(page.getByRole('note')).toHaveText(
+		"This tag's AO3 page hasn't been mirrored yet, so its related tags aren't known."
+	);
+	const merger = page.getByRole('region', { name: 'Mergers' });
+	await expect(merger.getByRole('paragraph')).toHaveText(
+		"Fixture Fandom Synonym has been made a synonym of Fixture Fandom. Works tagged with Fixture Fandom Synonym show up in Fixture Fandom's filter."
+	);
+	await expect(page.getByText('No mirrored work has this tag.')).toBeVisible();
+
+	await merger.getByRole('link', { name: 'Fixture Fandom' }).click();
+	await relation(page, 'Subtags').getByRole('link', { name: 'Fixture Sub Fandom' }).click();
+	await expect(relation(page, 'Metatags').getByRole('listitem')).toHaveText('Fixture Fandom');
+	await expect(page.getByText('1 work', { exact: true })).toBeVisible();
+	await expect(page.getByRole('article')).toHaveText(/^Fixture Work Hostile/);
+	expect(seen).toEqual([]);
+});
+
+test("a work's tags and a blurb's open their tag pages; a long group says how many more", async ({ page, server }) => {
+	const seen = await signedIn(page, server, 6);
+	const fandom = tagId(server, 'Fixture Fandom');
+	// The seed's fandom has one child: say AO3 lists 150 characters under it.
+	await page.route(
+		(url) => url.pathname === `/api/v1/tags/${String(fandom)}`,
+		async (route) => {
+			const res = await route.fetch();
+			const body = (await res.json()) as { children: { total: number }[] };
+			await route.fulfill({
+				response: res,
+				json: { ...body, children: body.children.map((g) => ({ ...g, total: 150 })) }
+			});
+		}
+	);
+	await page.goto('/');
+	await page
+		.getByRole('article', { name: 'Fixture Work Chaptered' })
+		.getByRole('list', { name: 'Fandoms' })
+		.getByRole('link', { name: 'Fixture Fandom' })
+		.click();
+	await expect(page).toHaveURL(`/tags/${String(fandom)}`);
+	await expect(
+		relation(page, 'Child tags (more specific)').getByRole('list', { name: 'Characters' }).getByRole('listitem')
+	).toHaveText(['Fixture Character A', 'and 149 more']);
+
+	const { chaptered } = seeded(server);
+	await page.goto(`/works/${String(chaptered)}`);
+	await page.getByRole('list', { name: 'Characters' }).getByRole('link', { name: 'Fixture Character A' }).click();
+	await expect(page).toHaveURL(`/tags/${String(tagId(server, 'Fixture Character A'))}`);
+	await expect(page.getByText("This tag belongs to the Character Category. It's a canonical tag.")).toBeVisible();
+	await expect(relation(page, 'Parent tags (more general)').getByRole('list', { name: 'Fandom' })).toHaveText(
+		'Fixture Fandom'
+	);
+	await expect(page.getByRole('article')).toHaveText(/^Fixture Work Chaptered/);
+	expect(seen).toEqual([]);
+});
+
+test('a tag the mirror lacks says so', async ({ page, server }) => {
+	const seen = await signedIn(page, server, 7);
+	await page.goto('/tags/999999');
+	await expect(page.getByRole('alert')).toHaveText("This tag isn't in your mirror.");
+	await expect(page).toHaveTitle('Tag · ao3mirror');
 	expect(seen).toEqual([failedLoad(404)]);
 });
