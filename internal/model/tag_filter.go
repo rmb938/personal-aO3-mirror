@@ -29,6 +29,9 @@ const (
 	MaxTagFilterParents = 20
 	// MaxTagNameWords bounds the words in TagFilter.Name.
 	MaxTagNameWords = 16
+	// MaxTagFilterIDs bounds TagFilter.IDs: the API's largest page, so one page can hold every
+	// listed tag.
+	MaxTagFilterIDs = 100
 )
 
 // MaxTagFilterTypes bounds TagFilter.Types (one of each type).
@@ -41,6 +44,8 @@ type TagFilter struct {
 	// case, like AO3's name field with its words ANDed. A word matches anywhere in the name,
 	// not only a whole word. It holds fanwork content: never log it.
 	Name string
+	// IDs: nil = any; else only these tags (at most MaxTagFilterIDs).
+	IDs []int64
 	// Types: any of these (AO3 type). At most MaxTagFilterTypes.
 	Types []TagType
 	// Canonical: true keeps canonical tags, false tags recorded as not canonical (synonyms

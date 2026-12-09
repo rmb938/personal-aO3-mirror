@@ -116,6 +116,17 @@ func tagWhere(f model.TagFilter) (string, []any, error) {
 			cond(`t.name LIKE ? ESCAPE '\'`, `%`+escapeLike(w)+`%`)
 		}
 	}
+	if n := len(f.IDs); n > 0 {
+		if n > model.MaxTagFilterIDs {
+			return "", nil, fmt.Errorf("store: tags: %d tag ids (max %d)", n, model.MaxTagFilterIDs)
+		}
+		ids := make([]any, n)
+		for i, id := range f.IDs {
+			ids[i] = id
+		}
+		// The primary key: at most MaxTagFilterIDs rows, so sorting them is cheap.
+		cond(`t.id IN (`+placeholders(n)+`)`, ids...)
+	}
 	if n := len(f.Types); n > 0 {
 		if n > model.MaxTagFilterTypes {
 			return "", nil, fmt.Errorf("store: tags: %d types (max %d)", n, model.MaxTagFilterTypes)

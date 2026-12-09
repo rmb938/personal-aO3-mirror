@@ -69,6 +69,11 @@ func TestFindTags(t *testing.T) {
 			[]string{"Fixture Rel"}},
 		{"filters combine", model.TagFilter{Name: "char", Types: []model.TagType{model.TagCharacter}, Canonical: &yes},
 			[]string{"fixture char a", "Fixture Char B", "Fixture Character"}},
+		{"ids, sorted", model.TagFilter{IDs: []int64{tag("Fixture Rel"), tag("Fixture Fandom")}},
+			[]string{"Fixture Fandom", "Fixture Rel"}},
+		{"ids: unknown left out", model.TagFilter{IDs: []int64{999999, tag("Fixture Rating")}}, []string{"Fixture Rating"}},
+		{"ids and filters", model.TagFilter{IDs: []int64{tag("Fixture Rel"), tag("Fixture Fandom")},
+			Types: []model.TagType{model.TagRelation}}, []string{"Fixture Rel"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := tc.f
@@ -127,6 +132,7 @@ func TestFindTagsRejects(t *testing.T) {
 		"only spaces":      {Name: "  ", Limit: 1},
 		"too many types":   {Types: make([]model.TagType, model.MaxTagFilterTypes+1), Limit: 1},
 		"too many parents": {ParentIDs: make([]int64, model.MaxTagFilterParents+1), Limit: 1},
+		"too many ids":     {IDs: make([]int64, model.MaxTagFilterIDs+1), Limit: 1},
 		"unknown sort":     {Sort: "created", Limit: 1},
 		"unknown dir":      {Direction: "up", Limit: 1},
 	} {
@@ -187,6 +193,10 @@ func TestTagListPlans(t *testing.T) {
 			[]string{"USING COVERING INDEX work_tags_tag_work (tag_id=?)"}},
 		"a parent reads its children by index": {model.TagFilter{ParentIDs: []int64{1}}, []any{int64(1)},
 			[]string{"tag_parents_parent (parent_id=?)"}},
+		"ids read by primary key, by name": {model.TagFilter{IDs: []int64{1, 2}}, []any{int64(1), int64(2)},
+			[]string{"SEARCH t USING INTEGER PRIMARY KEY (rowid=?)"}},
+		"ids read by primary key, by uses": {model.TagFilter{IDs: []int64{1, 2}, Sort: model.TagSortUses},
+			[]any{int64(1), int64(2)}, []string{"SEARCH t USING INTEGER PRIMARY KEY (rowid=?)"}},
 	} {
 		q, args, err := tagPageQuery(tc.f)
 		require.NoError(t, err)
@@ -197,5 +207,8 @@ func TestTagListPlans(t *testing.T) {
 		}
 		require.NotContains(t, plan, "SCAN wt", "%s:\n%s", name, plan)
 		require.NotContains(t, plan, "SCAN r", "%s:\n%s", name, plan)
+		if tc.f.IDs != nil {
+			require.NotContains(t, plan, "SCAN t", "%s: never walks every tag:\n%s", name, plan)
+		}
 	}
 }

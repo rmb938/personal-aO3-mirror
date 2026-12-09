@@ -15576,6 +15576,16 @@ func (s *TagQueryRequest) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Ids != nil {
+			e.FieldStart("ids")
+			e.ArrStart()
+			for _, elem := range s.Ids {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
 		if s.Types != nil {
 			e.FieldStart("types")
 			e.ArrStart()
@@ -15615,13 +15625,14 @@ func (s *TagQueryRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfTagQueryRequest = [6]string{
+var jsonFieldsNameOfTagQueryRequest = [7]string{
 	0: "name",
-	1: "types",
-	2: "canonical",
-	3: "parent_ids",
-	4: "sort",
-	5: "direction",
+	1: "ids",
+	2: "types",
+	3: "canonical",
+	4: "parent_ids",
+	5: "sort",
+	6: "direction",
 }
 
 // Decode decodes TagQueryRequest from json.
@@ -15641,6 +15652,23 @@ func (s *TagQueryRequest) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"name\"")
+			}
+		case "ids":
+			if err := func() error {
+				s.Ids = make([]ID, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ID
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Ids = append(s.Ids, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ids\"")
 			}
 		case "types":
 			if err := func() error {

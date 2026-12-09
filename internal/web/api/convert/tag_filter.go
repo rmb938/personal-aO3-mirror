@@ -15,6 +15,7 @@ func TagFilter(r request.TagQuery) model.TagFilter {
 	}
 	return model.TagFilter{
 		Name:      r.Name,
+		IDs:       slices.Clone(r.IDs),
 		Types:     types,
 		Canonical: r.Canonical,
 		ParentIDs: slices.Clone(r.ParentIDs),

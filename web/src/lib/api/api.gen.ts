@@ -1001,6 +1001,12 @@ export interface TagQueryRequest {
      */
   name?: string;
   /**
+     * Only these tags: 1 to 100, distinct. Ids not in the mirror are left out, so a page may hold fewer; the sort and paging still apply.
+     * @minItems 1
+     * @maxItems 100
+     */
+  ids?: Id[];
+  /**
      * Any of these (AO3 `type`).
      * @maxItems 9
      */

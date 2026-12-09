@@ -967,8 +967,14 @@ Same workflow as Part 4: one PR per stage, `/clear` between, the session stops f
     orval writes them itself. Playwright (`tests/filters.spec.ts`, a new seeded `filters`
     account) covers GET vs QUERY, Back, Clear filters, search, a rewritten link, QUERY paging on
     a tag page, a 429 and the phone layout.
-  - [ ] **14b-1. `ids` on `QUERY /tags` (Go).** 1 to 100 distinct IDs, as `GET /works?ids`
+  - [x] **14b-1. `ids` on `QUERY /tags` (Go).** 1 to 100 distinct IDs, as `GET /works?ids`
     (9c-a); store, request, validation, leak sample, OpenAPI, `make generate`.
+    As built: a body member, `TagQuery.ids` (`[]` is a validation error, as absent means every
+    tag), validated with the other id lists and capped by `model.MaxTagFilterIDs` (a convert
+    test keeps the two caps equal). It combines with the other filters; the sort and paging
+    still apply, and IDs the mirror lacks are left out of the items and the total. The store
+    adds a primary key `IN`; a plan test checks both sorts read the listed tags by primary key
+    and never walk every tag. The leak sample's body now carries `ids`.
   - [ ] **14b-2. Tag include/exclude.** The picker and chips; a tag page's "Filter works with
     this tag" adds it on `/`.
   - [ ] **14c. Ranges, dates, language, statuses.** The rest of `WorkQuery`.
