@@ -882,7 +882,7 @@ Same workflow as Part 4: one PR per stage, `/clear` between, the session stops f
 
 #### Stages
 
-- [ ] **12. This plan.** Plus the status line in CLAUDE.md.
+- [x] **12. This plan.** Plus the status line in CLAUDE.md.
 - [ ] **13. Browse pages.**
   - [ ] **13a. Works list component (refactor).** The home page's list and pager become
     `#lib/works/WorkList.svelte`, taking a loader `(page) => Promise<WorkList response>`; the
