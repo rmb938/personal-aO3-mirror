@@ -8676,6 +8676,9 @@ type TagQueryRequest struct {
 	// (AO3 `name`). 1 to 16 words, no control characters. Free text: refused with `reveal-required` unless
 	// the request is revealed.
 	Name OptString `json:"name"`
+	// Only these tags: 1 to 100, distinct. Ids not in the mirror are left out, so a page may hold fewer;
+	// the sort and paging still apply.
+	Ids []ID `json:"ids"`
 	// Any of these (AO3 `type`).
 	Types []TagType `json:"types"`
 	// True keeps canonical tags; false, tags recorded as not canonical (synonyms among them). A tag whose
@@ -8691,6 +8694,11 @@ type TagQueryRequest struct {
 // GetName returns the value of Name.
 func (s *TagQueryRequest) GetName() OptString {
 	return s.Name
+}
+
+// GetIds returns the value of Ids.
+func (s *TagQueryRequest) GetIds() []ID {
+	return s.Ids
 }
 
 // GetTypes returns the value of Types.
@@ -8721,6 +8729,11 @@ func (s *TagQueryRequest) GetDirection() OptSortDirection {
 // SetName sets the value of Name.
 func (s *TagQueryRequest) SetName(val OptString) {
 	s.Name = val
+}
+
+// SetIds sets the value of Ids.
+func (s *TagQueryRequest) SetIds(val []ID) {
+	s.Ids = val
 }
 
 // SetTypes sets the value of Types.

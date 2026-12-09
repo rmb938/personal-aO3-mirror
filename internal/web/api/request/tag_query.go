@@ -18,6 +18,8 @@ const (
 	// MaxTagQueryParents caps parent_ids; model.MaxTagFilterParents must be the same (a convert
 	// test checks).
 	MaxTagQueryParents = 20
+	// MaxTagQueryIDs caps ids; model.MaxTagFilterIDs must be the same (a convert test checks).
+	MaxTagQueryIDs = 100
 )
 
 var (
@@ -26,6 +28,7 @@ var (
 	detailTagTypes = problem.NewDetail("must list each tag type at most once")
 	detailTagType  = problem.OneOf(dto.TagType(""))
 	detailParents  = problem.NewDetail("must be at most " + strconv.Itoa(MaxTagQueryParents) + " distinct ids")
+	detailTagList  = problem.NewDetail("must be 1 to " + strconv.Itoa(MaxTagQueryIDs) + " distinct ids")
 	detailTagSort  = problem.OneOf(dto.TagSort(""))
 )
 
@@ -36,6 +39,9 @@ type TagQuery struct {
 	// Name is words that must each appear in the tag's name, ignoring ASCII case (AO3 name). It
 	// is free text, so it needs the reveal parameter (NeedsReveal).
 	Name string `json:"name,omitzero"`
+	// IDs: only these tags, 1 to MaxTagQueryIDs distinct (absent = any). Sorting and paging
+	// still apply; IDs not in the mirror are left out.
+	IDs []int64 `json:"ids,omitzero"`
 	// Types: any of these (AO3 type).
 	Types []dto.TagType `json:"types,omitzero"`
 	// Canonical: true keeps canonical tags, false tags recorded as not canonical. A tag whose
@@ -63,6 +69,10 @@ func (q *TagQuery) Validate(v *problem.Validation) {
 	if q.Name != "" && !validNameWords(q.Name, MaxTagNameQueryRunes, MaxTagNameQueryWords) {
 		v.Member(detailTagName, "name")
 	}
+	if q.IDs != nil && len(q.IDs) == 0 {
+		v.Member(detailTagList, "ids") // [] would match nothing; absent matches every tag
+	}
+	validateIDs(v, q.IDs, MaxTagQueryIDs, detailTagList, "ids")
 	values := dto.TagType("").EnumValues()
 	seen := make(map[dto.TagType]bool, len(q.Types))
 	repeat := false

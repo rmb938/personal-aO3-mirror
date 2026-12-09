@@ -197,6 +197,10 @@ func TestQueryTags(t *testing.T) {
 		`{"canonical":false}`:                                     {synonym},
 		`{"parent_ids":[` + strconv.FormatInt(parent, 10) + `]}`:  {seedTag},
 		`{"parent_ids":[` + strconv.FormatInt(seedTag, 10) + `]}`: {},
+		// An id list: only those tags, sorted by the sort, not the list; unknown ids left out.
+		`{"ids":[` + strconv.FormatInt(synonym, 10) + `,` + strconv.FormatInt(seedTag, 10) + `,999999],"sort":"uses"}`: {seedTag, synonym},
+		`{"ids":[` + strconv.FormatInt(synonym, 10) + `,` + strconv.FormatInt(seedTag, 10) + `],"canonical":true}`:     {seedTag},
+		`{"ids":[999999]}`: {},
 	} {
 		l := queryTags(t, h, "/api/v1/tags", body)
 		assert.Equal(t, want, tagIDs(l), body)
@@ -220,13 +224,13 @@ func TestQueryTags(t *testing.T) {
 	assert.Equal(t, 0, asc.Items[0].Uses, "a relation no stored work uses")
 
 	// Every invalid parameter and member is listed in one response.
-	bad := queryJSON(t, h, "/api/v1/tags?per_page=0", `{"types":["fandom"],"parent_ids":[0],"sort":"created_at"}`)
+	bad := queryJSON(t, h, "/api/v1/tags?per_page=0", `{"ids":[],"types":["fandom"],"parent_ids":[0],"sort":"created_at"}`)
 	require.Equal(t, http.StatusUnprocessableEntity, bad.Code, bad.Body.String())
 	var where []string
 	for _, e := range testutil.DecodeProblem(t, bad).Errors {
 		where = append(where, string(e.Parameter)+e.Pointer)
 	}
-	assert.Equal(t, []string{"per_page", "/types/0", "/parent_ids/0", "/sort"}, where,
+	assert.Equal(t, []string{"per_page", "/ids", "/types/0", "/parent_ids/0", "/sort"}, where,
 		"pointers pass the enforcer (they name TagQuery members)")
 
 	// The name is free text: refused hashed, before the store is read.
