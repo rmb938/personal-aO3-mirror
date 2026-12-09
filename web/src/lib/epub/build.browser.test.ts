@@ -5,9 +5,20 @@
 import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 
-import type { Chapter, Work } from '#lib/api/api.gen.ts';
+import type { Chapter, Series, Work } from '#lib/api/api.gen.ts';
 
-import { ao3WorkUrl, type Book, type BookImage, buildEpub, epubFiles } from './build.ts';
+import {
+	ao3SeriesUrl,
+	ao3WorkUrl,
+	type Book,
+	type BookImage,
+	buildEpub,
+	buildSeriesEpub,
+	epubFiles,
+	seriesEpubFiles,
+	type SeriesBook,
+	type SeriesPart
+} from './build.ts';
 
 const shaPNG = 'a'.repeat(64);
 const shaSVG = 'b'.repeat(64);
@@ -346,5 +357,214 @@ describe('epubFiles', () => {
 		const doc = page(epubFiles(book()), 'chapter-1.xhtml');
 		expect(doc.querySelector('[name]')).toBeNull();
 		expect([...doc.querySelectorAll('#fn1')].map((e) => e.textContent)).toEqual(['1']);
+	});
+});
+
+describe('seriesEpubFiles', () => {
+	const fixtureSeries: Series = {
+		id: 21,
+		title: 'Fixture Series',
+		creators: [
+			{ id: 1, user: 'fixture_author', pseud: 'fixture_author' },
+			{ id: 2, user: 'another_user', pseud: 'Another Pseud' }
+		],
+		summary_html: '<p>Lorem series <em>description</em>.</p><p><img src="https://img.example.test/square.png" alt="series image"></p>',
+		notes_html: '<p>Lorem series notes.</p>',
+		begun_on: '2025-01-02',
+		updated_on: '2025-06-07',
+		words: 9000,
+		bookmarks: 3,
+		complete: false,
+		complete_locally: false,
+		works_total: 5,
+		works_mirrored: 3,
+		missing_positions: [2, 4],
+		missing_work_ids: [],
+		works_stored: 4,
+		mirror_source_url: 'https://example.test/fixture'
+	};
+
+	const oneShot = work({
+		id: 1003,
+		title: 'Fixture Title 3',
+		chapters_posted: 1,
+		chapters_expected: 1,
+		chapters: [{ position: 1 }],
+		tags: [
+			{ id: 12, name: 'Fixture Fandom', type: 'Fandom' },
+			{ id: 15, name: 'Fixture Character', type: 'Character' }
+		],
+		images: [{ src_url: 'https://img.example.test/again.png', sha256: shaPNG, status: 'ok' }]
+	});
+
+	const parts: SeriesPart[] = [
+		{ kind: 'work', position: 1, work: work(), chapters },
+		{ kind: 'missing', position: 2, work: undefined, fetched: false },
+		{
+			kind: 'work',
+			position: 3,
+			work: oneShot,
+			chapters: [{ position: 1, body_html: '<p><img src="https://img.example.test/again.png" alt="again"></p>' }]
+		},
+		{ kind: 'missing', position: 4, work: { id: 1004, title: 'Fixture Title 4' }, fetched: false },
+		{ kind: 'missing', position: undefined, work: { id: 1005, title: 'Fixture Title 5' }, fetched: true }
+	];
+
+	function seriesBook(over: Partial<SeriesBook> = {}): SeriesBook {
+		return { series: fixtureSeries, parts, images: new Map([[shaPNG, png]]), made, ...over };
+	}
+
+	const readingOrder = [
+		'preface.xhtml',
+		'w1001-preface.xhtml',
+		'w1001-chapter-1.xhtml',
+		'w1001-chapter-2.xhtml',
+		'w1001-afterword.xhtml',
+		'part-2.xhtml',
+		'w1003-preface.xhtml',
+		'w1003-chapter-1.xhtml',
+		'w1003-afterword.xhtml',
+		'part-4.xhtml',
+		'w1005-missing.xhtml'
+	];
+
+	it('writes well-formed files, zipped with the mimetype first', () => {
+		const files = seriesEpubFiles(seriesBook());
+		for (const [path, data] of files) {
+			if (path.endsWith('.xhtml')) {
+				parseXml(data as string);
+			} else if (/\.(opf|ncx|xml)$/.test(path)) {
+				parseXml(data as string, 'application/xml');
+			}
+		}
+		expect(Object.keys(unzipSync(buildSeriesEpub(seriesBook())))).toEqual([...files.keys()]);
+		expect([...files.keys()][0]).toBe('mimetype');
+	});
+
+	it('reads the preface, then each part in order, a page standing in for each missing one', () => {
+		const files = seriesEpubFiles(seriesBook());
+		const doc = opf(files);
+		const byId = new Map([...doc.getElementsByTagNameNS(opfNS, 'item')].map((i) => [i.getAttribute('id'), i.getAttribute('href')]));
+		const order = [...doc.getElementsByTagNameNS(opfNS, 'itemref')].map((r) => byId.get(r.getAttribute('idref')));
+		expect(order).toEqual(readingOrder);
+	});
+
+	it('describes the series, with every work tag once and no series of its own', () => {
+		const doc = opf(seriesEpubFiles(seriesBook()));
+		const dc = (name: string) => [...doc.getElementsByTagNameNS(dcNS, name)].map((e) => e.textContent);
+		expect(dc('identifier')).toEqual([ao3SeriesUrl(21)]);
+		expect(dc('source')).toEqual([ao3SeriesUrl(21)]);
+		expect(dc('title')).toEqual(['Fixture Series']);
+		expect(dc('creator')).toEqual(['Another Pseud (another_user), fixture_author']);
+		expect(dc('subject')).toEqual([
+			'Fanworks',
+			'Fixture Rating',
+			'Fixture Fandom',
+			'Fixture Freeform',
+			'Fixture Media',
+			'Fixture Character'
+		]);
+		expect(dc('date')).toEqual(['2025-06-07']);
+		expect(dc('description')).toEqual([expect.stringMatching(/^Lorem series description\./)]);
+		expect(doc.querySelector('meta[name="calibre:series"], meta[property="belongs-to-collection"]')).toBeNull();
+	});
+
+	it("opens with the series' preface, listing its parts and marking the missing ones", () => {
+		const doc = page(seriesEpubFiles(seriesBook()), 'preface.xhtml');
+		const message = doc.querySelector('#preface > p.message');
+		expect(message?.textContent).toBe(`Fixture SeriesPosted originally on the Archive of Our Own at ${ao3SeriesUrl(21)}.`);
+		const meta = doc.querySelector('#preface > div.meta');
+		expect(meta?.querySelector(':scope > h1')?.textContent).toBe('Fixture Series');
+		expect(meta?.querySelector(':scope > div.byline')?.textContent).toBe('by fixture_author, Another Pseud (another_user)');
+		expect(pairs(doc)).toEqual([
+			['Series Begun:', '2025-01-02'],
+			['Series Updated:', '2025-06-07'],
+			['Stats:', 'Words: 9,000 Works: 5 Complete: No']
+		]);
+		expect([...(meta?.querySelectorAll(':scope > p') ?? [])].map((p) => p.textContent)).toEqual(['Description', 'Notes']);
+		// The series has no images of its own in the mirror: its image is the note.
+		expect(meta?.querySelector('img')).toBeNull();
+		expect(meta?.querySelector('.ao3m-missing-image')?.textContent).toBe('[Image not mirrored: series image]');
+		const items = [...(meta?.querySelectorAll('ul.parts > li') ?? [])];
+		expect(items.map((li) => [li.querySelector('a')?.getAttribute('href'), li.textContent])).toEqual([
+			['w1001-preface.xhtml', 'Part 1: Fixture Title 1 by fixture_author, Another Pseud (another_user)'],
+			['part-2.xhtml', 'Part 2 (not in the mirror)'],
+			['w1003-preface.xhtml', 'Part 3: Fixture Title 3 by fixture_author, Another Pseud (another_user)'],
+			['part-4.xhtml', 'Part 4: Fixture Title 4 (not in the mirror)'],
+			['w1005-missing.xhtml', "Fixture Title 5 (its text isn't in the mirror)"]
+		]);
+	});
+
+	it("gives each work its own pages, with links kept inside the work's", () => {
+		const files = seriesEpubFiles(seriesBook());
+		const preface = page(files, 'w1001-preface.xhtml');
+		expect(preface.querySelector('#preface > div.meta > h1')?.textContent).toBe('Fixture Title 1');
+		expect(preface.querySelector('.endnote-link a')?.getAttribute('href')).toBe('w1001-afterword.xhtml#endnotes');
+		expect(page(files, 'w1001-chapter-1.xhtml').querySelector('h2.heading')?.textContent).toBe('Chapter 1: Fixture Chapter One');
+		expect(page(files, 'w1003-chapter-1.xhtml').querySelector('#chapters > h2.toc-heading')?.textContent).toBe('Fixture Title 3');
+	});
+
+	it('points each missing part to AO3: its work when known, else the series', () => {
+		const files = seriesEpubFiles(seriesBook());
+		const gap = (name: string) => {
+			const doc = page(files, name);
+			const links = [...doc.querySelectorAll('p.message a')].map((a) => a.getAttribute('href'));
+			return [doc.querySelector('h2')?.textContent, doc.querySelector('p.message')?.textContent, links.at(-1)];
+		};
+		expect(gap('part-2.xhtml')).toEqual(['Part 2', "This part isn't in your mirror.", ao3SeriesUrl(21)]);
+		expect(gap('part-4.xhtml')).toEqual(['Part 4: Fixture Title 4', "This part isn't in your mirror.", ao3WorkUrl(1004)]);
+		expect(gap('w1005-missing.xhtml')).toEqual(['Fixture Title 5', "This work's text isn't in your mirror.", ao3WorkUrl(1005)]);
+	});
+
+	it("nests each work's pages under it in both tables of contents", () => {
+		const files = seriesEpubFiles(seriesBook());
+		const nav = page(files, 'nav.xhtml');
+		const top = [...nav.querySelectorAll('nav > ol > li')];
+		expect(top.map((li) => [li.querySelector(':scope > a')?.getAttribute('href'), li.querySelector(':scope > a')?.textContent])).toEqual([
+			['preface.xhtml', 'Preface'],
+			['w1001-preface.xhtml', 'Part 1: Fixture Title 1'],
+			['part-2.xhtml', 'Part 2 (not in the mirror)'],
+			['w1003-preface.xhtml', 'Part 3: Fixture Title 3'],
+			['part-4.xhtml', 'Part 4: Fixture Title 4 (not in the mirror)'],
+			['w1005-missing.xhtml', "Fixture Title 5 (its text isn't in the mirror)"]
+		]);
+		expect([...(top[1]?.querySelectorAll(':scope > ol > li > a') ?? [])].map((a) => a.getAttribute('href'))).toEqual([
+			'w1001-preface.xhtml',
+			'w1001-chapter-1.xhtml',
+			'w1001-chapter-2.xhtml',
+			'w1001-afterword.xhtml'
+		]);
+
+		const ncx = parseXml(text(files, 'OEBPS/toc.ncx'), 'application/xml');
+		expect(ncx.querySelector('meta[name="dtb:depth"]')?.getAttribute('content')).toBe('2');
+		expect(ncx.querySelector('meta[name="dtb:uid"]')?.getAttribute('content')).toBe(ao3SeriesUrl(21));
+		const points = [...ncx.querySelectorAll('navPoint')];
+		expect(points.map((p) => p.getAttribute('playOrder'))).toEqual(points.map((_, i) => String(i + 1)));
+		expect(ncx.querySelectorAll('navMap > navPoint')).toHaveLength(6);
+		expect([...ncx.querySelectorAll('navMap > navPoint:nth-child(2) > navPoint > content')].map((c) => c.getAttribute('src'))).toEqual([
+			'w1001-preface.xhtml',
+			'w1001-chapter-1.xhtml',
+			'w1001-chapter-2.xhtml',
+			'w1001-afterword.xhtml'
+		]);
+	});
+
+	it('carries an image two works share once', () => {
+		const files = seriesEpubFiles(seriesBook());
+		expect([...files.keys()].filter((p) => p.includes('/images/'))).toEqual([`OEBPS/images/${shaPNG}.png`]);
+		expect(page(files, 'w1003-chapter-1.xhtml').querySelector('img')?.getAttribute('src')).toBe(`images/${shaPNG}.png`);
+	});
+
+	it('names two gaps sharing a part number apart', () => {
+		const files = seriesEpubFiles(
+			seriesBook({
+				parts: [
+					{ kind: 'work', position: 1, work: work(), chapters },
+					{ kind: 'missing', position: 2, work: { id: 1006, title: 'Fixture Title 6' }, fetched: false },
+					{ kind: 'missing', position: 2, work: undefined, fetched: false }
+				]
+			})
+		);
+		expect([...files.keys()].filter((p) => /part-|missing/.test(p))).toEqual(['OEBPS/part-2.xhtml', 'OEBPS/part-x3.xhtml']);
 	});
 });

@@ -157,6 +157,43 @@ test('a work too large to fetch at once is fetched a chapter at a time', async (
 	expect(seen).toEqual([failedLoad(422)]);
 });
 
+test("downloads a series' mirrored works in order, with a page for each part it lacks", async ({ page, server }) => {
+	const seen = await signedIn(page, server, 5);
+	const { chaptered, oneShot } = works(server);
+	const [seriesId] = server.series;
+	await page.goto(`/works/${String(oneShot)}`);
+	// Seeded series 2001: parts 1 and 3 mirrored, 2 known but never fetched, 4 unknown.
+	const epub = await download(page, 'Download series EPUB');
+
+	expect(epub.name).toBe('Fixture Series Partial.epub');
+	expect(Object.keys(epub.files)[0]).toBe('mimetype');
+	const w = (id: number, file: string) => `OEBPS/w${String(id)}-${file}.xhtml`;
+	expect(pages(epub)).toEqual([
+		'OEBPS/preface.xhtml',
+		w(chaptered, 'preface'),
+		w(chaptered, 'chapter-1'),
+		w(chaptered, 'chapter-2'),
+		w(chaptered, 'chapter-3'),
+		w(chaptered, 'afterword'),
+		'OEBPS/part-2.xhtml',
+		w(oneShot, 'preface'),
+		w(oneShot, 'chapter-1'),
+		w(oneShot, 'afterword'),
+		'OEBPS/part-4.xhtml'
+	]);
+	const preface = text(epub, 'OEBPS/preface.xhtml');
+	expect(preface).toContain('<h1>Fixture Series Partial</h1>');
+	expect(preface).toContain('Fixture series notes.');
+	expect(preface).toContain('Part 2</a> (not in the mirror)');
+	const series = `https://archiveofourown.org/series/${String(seriesId)}`;
+	expect(text(epub, 'OEBPS/part-2.xhtml')).toContain(`href="${series}"`);
+	expect(text(epub, w(chaptered, 'chapter-1'))).toContain('<h2 class="heading">Chapter 1: Fixture Chapter One</h2>');
+	expect(text(epub, 'OEBPS/content.opf')).toContain(`<dc:identifier id="book-id">${series}</dc:identifier>`);
+	// The chaptered work's PNG, once.
+	expect(Object.keys(epub.files).filter((p) => p.startsWith('OEBPS/images/'))).toHaveLength(1);
+	expect(seen).toEqual([]);
+});
+
 test('a failed download says why and can be tried again', async ({ page, server }) => {
 	const seen = await signedIn(page, server, 4);
 	const { chaptered } = works(server);

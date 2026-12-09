@@ -719,7 +719,7 @@ Stages 1–2 are Go only; 3 onwards add the UI. Each stage keeps `make check` gr
   SVG and the queued image as notes and no skin, the hostile work's payloads absent, a
   one-shot, the chapter-at-a-time fallback, and a failure with Try again. Screenshot
   `work-epub-saved`.
-- [ ] **10b. EPUB of a series.** The mirrored works in order, one EPUB, with a note on missing
+- [x] **10b. EPUB of a series.** The mirrored works in order, one EPUB, with a note on missing
   parts. Decided with the user (2026-12-02): every part the mirror lacks is listed in the
   series preface **and** has a short page of its own in reading order, so the gap shows where
   it is. The button goes on the work page, beside each "Part N of <series>" in the metadata
@@ -733,7 +733,7 @@ Stages 1–2 are Go only; 3 onwards add the UI. Each stage keeps `make check` gr
     (what the package document says), `ImageUse` (the images, a sanitizer per work, the ones
     used) and `bookFiles`/`zipBook` for the assembly. Checked byte for byte: a work's files
     and zip were the same before and after, for three fixture books.
-  - [ ] **10b-b. The series book.** `downloadSeriesEpub`: `getSeries`, then every page of
+  - [x] **10b-b. The series book.** `downloadSeriesEpub`: `getSeries`, then every page of
     `listSeriesWorks` (100 a page), then `getWork` for each listed work and its chapters as
     10a fetches them, then the images of every work once. The parts in order: a mirrored work
     (fetched, with chapters) at its part number, and a placeholder for each of the series'
@@ -753,6 +753,16 @@ Stages 1–2 are Go only; 3 onwards add the UI. Each stage keeps `make check` gr
     as 10a (the progress names the work: "Fetching part 3's chapters…"). Tests: build tests
     for the series book; Playwright on the seeded series 2001 (parts 1 and 3 mirrored, 2 and
     4 placeholders).
+    As built: `#lib/epub/series.ts` `seriesSlots` (pure, unit-tested) orders the parts from the
+    series and its listing; only works the listing shows as fetched (`last_fetched_at`) get a
+    `getWork`, and a blurb-only work is a placeholder with its title, standing in for its part
+    number. A placeholder without a part number is `w<id>-missing.xhtml` (`part-x<n>` if two
+    gaps share a number). In the preface and contents a part is "Part N: <title>", a gap marked
+    "(not in the mirror)" or "(its text isn't in the mirror)". The series' own HTML has no
+    mirrored images, so any image in it is the not-mirrored note. A series with no work text
+    at all fails with a message rather than saving an empty book. `EpubButton` takes a label
+    and the download to run; the series button is described by its "Part N of <series>" line.
+    `epubFilename` takes the fallback name. Screenshot `work-series-epub-saved`.
 - [ ] **11. Release workflow.** GoReleaser on tags: UI build, cross-compiled binaries,
   checksums, GitHub release.
 
