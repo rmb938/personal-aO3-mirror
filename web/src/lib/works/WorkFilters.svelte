@@ -1,17 +1,42 @@
 <!--
-	A works list's "Sort and filter" panel (docs/part4-ui.md Part 4b, stages 14a and 14b-2), after
-	AO3's filter sidebar, with tags to include and exclude picked by name (TagPicker). It shows the URL's sort and filters, and on submit (never per keystroke) goes
-	to the list's URL with the new ones, back on page 1. Beside the list on wide screens; on narrow
-	ones it stays shut behind a Filters button.
+	A works list's "Sort and filter" panel (docs/part4-ui.md Part 4b, stages 14a to 14c), after
+	AO3's filter sidebar, with tags to include and exclude picked by name (TagPicker). It shows the
+	URL's sort and filters, and on submit (never per keystroke) goes to the list's URL with the new
+	ones, back on page 1. Beside the list on wide screens; on narrow ones it stays shut behind a
+	Filters button. The filters AO3's sidebar lacks (the other counts, Date Posted, status) are
+	under "More filters", open when one is set.
 -->
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 
-	import { queryTags, SortDirection, type TagListItem, type WorkQueryRequest, WorkSort } from '#lib/api/api.gen.ts';
-	import { defaultDirection, defaultSort, searchTextProblem, workQueryHref } from '#lib/search/works.ts';
+	import {
+		queryTags,
+		SortDirection,
+		type TagListItem,
+		type WorkQueryRequest,
+		type WorkQueryRequestStatusesItem,
+		WorkSort
+	} from '#lib/api/api.gen.ts';
+	import {
+		type CountField,
+		countFields,
+		countRange,
+		type DateField,
+		dateFields,
+		dateRange,
+		defaultDirection,
+		defaultSort,
+		languageProblem,
+		maxCount,
+		maxLanguageRunes,
+		searchTextProblem,
+		workQueryHref,
+		workStatuses
+	} from '#lib/search/works.ts';
 
 	import TagPicker from './TagPicker.svelte';
 
@@ -37,6 +62,46 @@
 		crossover: Flag;
 		fetched: Flag;
 		singleChapter: boolean;
+		language: string;
+		statuses: WorkQueryRequestStatusesItem[];
+		/** A number input's value: null when empty (Svelte's binding), undefined before any. */
+		counts: Record<CountField, { min: number | null | undefined; max: number | null | undefined }>;
+		/** A date input's value (YYYY-MM-DD): '' when empty. */
+		dates: Record<DateField, { from: string; to: string }>;
+	}
+
+	/** The fields a submit can refuse, each with its message under it. */
+	type ErrorKey = 'q' | 'language' | CountField | DateField;
+
+	const countLabels: Record<CountField, string> = {
+		words: 'Word Count',
+		kudos: 'Kudos',
+		hits: 'Hits',
+		comments: 'Comments',
+		bookmarks: 'Bookmarks'
+	};
+	const dateLabels: Record<DateField, string> = { revised: 'Date Updated', published: 'Date Posted' };
+	const statusLabels: Record<WorkQueryRequestStatusesItem, string> = {
+		ok: 'On AO3',
+		deleted: 'Deleted from AO3',
+		hidden: 'Hidden by AO3',
+		restricted: 'Signed-in AO3 users only',
+		unrevealed: 'In an unrevealed collection'
+	};
+
+	/** The ranges AO3's sidebar has; the rest are under More filters. */
+	const sidebarCounts: CountField[] = ['words'];
+	const moreCounts = countFields.filter((f) => !sidebarCounts.includes(f));
+	const sidebarDates: DateField[] = ['revised'];
+	const moreDates = dateFields.filter((f) => !sidebarDates.includes(f));
+
+	/** Whether `from` sets a filter that is under More filters. */
+	function setsMore(from: WorkQueryRequest): boolean {
+		return (
+			moreCounts.some((f) => from[f] !== undefined) ||
+			moreDates.some((f) => from[f] !== undefined) ||
+			from.statuses !== undefined
+		);
 	}
 
 	/** AO3's sort options, in its order. */
@@ -66,16 +131,29 @@
 			complete: flag(from.complete),
 			crossover: flag(from.crossover),
 			fetched: flag(from.fetched),
-			singleChapter: from.single_chapter === true
+			singleChapter: from.single_chapter === true,
+			language: from.language ?? '',
+			statuses: [...(from.statuses ?? [])],
+			counts: Object.fromEntries(
+				countFields.map((f) => [f, { min: from[f]?.min, max: from[f]?.max }])
+			) as Form['counts'],
+			dates: Object.fromEntries(
+				dateFields.map((f) => [f, { from: from[f]?.from ?? '', to: from[f]?.to ?? '' }])
+			) as Form['dates']
 		};
 	}
 
 	const uid = $props.id();
 	let form = $state<Form>(toForm({}));
-	let qError = $state('');
+	let errors = $state<Partial<Record<ErrorKey, string>>>({});
 	/** Whether the panel is open on a narrow screen (a wide one always shows it). */
 	let open = $state(false);
-	let qInput: HTMLInputElement | undefined = $state();
+	/** Whether More filters is open. */
+	let more = $state(false);
+
+	/** The ID of the input a field's error is about (the first, for a range). */
+	const inputId = (key: ErrorKey) => `${uid}-${key}`;
+	const errorId = (key: ErrorKey) => `${uid}-${key}-error`;
 
 	/**
 	 * The chosen tags by ID, as far as known: from the picker, or looked up for a URL's IDs. null
@@ -88,7 +166,11 @@
 	// Back, Forward or a link changed the URL: show what it holds.
 	$effect.pre(() => {
 		form = toForm(query);
-		qError = '';
+		errors = {};
+		// Opened by the reader, it stays open; a URL with one of its filters opens it.
+		if (setsMore(query)) {
+			more = true;
+		}
 	});
 
 	/** IDs being looked up, so a lookup isn't sent twice. Not reactive: `names` re-runs the effect. */
@@ -152,6 +234,7 @@
 	const excludes = tagList('excludeTagIds');
 
 	const q = $derived(form.q.trim());
+	const language = $derived(form.language.trim());
 	const shownSort = $derived(form.sort ?? defaultSort(q));
 	const shownDirection = $derived(form.direction ?? defaultDirection(shownSort));
 	const filtered = $derived(Object.values(query).some((v) => v !== undefined));
@@ -164,6 +247,11 @@
 
 	function changeDirection(e: Event & { currentTarget: HTMLSelectElement }): void {
 		form.direction = e.currentTarget.value as SortDirection;
+	}
+
+	/** The count range `f`'s inputs hold: undefined when both are empty, null when they cross. */
+	function formCountRange(f: CountField) {
+		return countRange(form.counts[f].min ?? undefined, form.counts[f].max ?? undefined);
 	}
 
 	/** The form as a query, without what is the API's default anyway (a shorter URL). */
@@ -202,14 +290,67 @@
 		if (fetched !== undefined) {
 			out.fetched = fetched;
 		}
+		if (language !== '') {
+			out.language = language;
+		}
+		// In the API's order, whatever order they were ticked in.
+		const statuses = workStatuses.filter((s) => form.statuses.includes(s));
+		if (statuses.length > 0) {
+			out.statuses = statuses;
+		}
+		// submit() has checked that no range crosses.
+		for (const f of countFields) {
+			const range = formCountRange(f);
+			if (range) {
+				out[f] = range;
+			}
+		}
+		for (const f of dateFields) {
+			const range = dateRange(form.dates[f].from, form.dates[f].to);
+			if (range) {
+				out[f] = range;
+			}
+		}
 		return out;
+	}
+
+	/** Why the form can't be submitted, by field: what the inputs' own checks don't cover. */
+	function check(): Partial<Record<ErrorKey, string>> {
+		const found: Partial<Record<ErrorKey, string>> = {};
+		const qProblem = q === '' ? undefined : searchTextProblem(q);
+		if (qProblem !== undefined) {
+			found.q = qProblem;
+		}
+		const languageError = language === '' ? undefined : languageProblem(language);
+		if (languageError !== undefined) {
+			found.language = languageError;
+		}
+		for (const f of countFields) {
+			if (formCountRange(f) === null) {
+				found[f] = 'From must not be more than To.';
+			}
+		}
+		for (const f of dateFields) {
+			if (dateRange(form.dates[f].from, form.dates[f].to) === null) {
+				found[f] = 'From must not be after To.';
+			}
+		}
+		return found;
 	}
 
 	async function submit(e: SubmitEvent): Promise<void> {
 		e.preventDefault();
-		qError = q === '' ? '' : (searchTextProblem(q) ?? '');
-		if (qError !== '') {
-			qInput?.focus();
+		errors = check();
+		// The first in the form's order.
+		const first = ([...sidebarCounts, ...sidebarDates, 'q', 'language', ...moreCounts, ...moreDates] as const).find(
+			(key) => errors[key] !== undefined
+		);
+		if (first !== undefined) {
+			if ((moreCounts as ErrorKey[]).includes(first) || (moreDates as ErrorKey[]).includes(first)) {
+				more = true;
+				await tick();
+			}
+			document.getElementById(inputId(first))?.focus();
 			return;
 		}
 		open = false;
@@ -294,20 +435,55 @@
 
 		<label class="check"><input type="checkbox" bind:checked={form.singleChapter} /> Only single-chapter works</label>
 
+		{#each sidebarCounts as f (f)}
+			{@render counts(f)}
+		{/each}
+		{#each sidebarDates as f (f)}
+			{@render dates(f)}
+		{/each}
+
 		<label class="field">
 			Search within results
 			<input
+				id={inputId('q')}
 				type="search"
-				bind:this={qInput}
 				bind:value={form.q}
 				maxlength={256}
-				aria-invalid={qError !== ''}
-				aria-describedby={qError === '' ? undefined : `${uid}-q-error`}
+				aria-invalid={errors.q !== undefined}
+				aria-describedby={errors.q === undefined ? undefined : errorId('q')}
 			/>
 		</label>
-		{#if qError !== ''}
-			<p id="{uid}-q-error" class="error" role="alert">{qError}</p>
-		{/if}
+		{@render error('q')}
+
+		<div class="field">
+			<label for={inputId('language')}>Language</label>
+			<input
+				id={inputId('language')}
+				type="text"
+				bind:value={form.language}
+				maxlength={maxLanguageRunes}
+				aria-invalid={errors.language !== undefined}
+				aria-describedby={errors.language === undefined ? `${uid}-language-hint` : errorId('language')}
+			/>
+			<span id="{uid}-language-hint" class="hint">As AO3 names it, such as English</span>
+		</div>
+		{@render error('language')}
+
+		<details bind:open={more}>
+			<summary>More filters</summary>
+			{#each moreCounts as f (f)}
+				{@render counts(f)}
+			{/each}
+			{#each moreDates as f (f)}
+				{@render dates(f)}
+			{/each}
+			<fieldset>
+				<legend>Status on AO3</legend>
+				{#each workStatuses as s (s)}
+					<label><input type="checkbox" value={s} bind:group={form.statuses} /> {statusLabels[s]}</label>
+				{/each}
+			</fieldset>
+		</details>
 
 		<div class="actions">
 			<button type="submit">Sort and filter</button>
@@ -318,6 +494,53 @@
 		</div>
 	</form>
 </div>
+
+{#snippet error(key: ErrorKey)}
+	{#if errors[key] !== undefined}
+		<p id={errorId(key)} class="error" role="alert">{errors[key]}</p>
+	{/if}
+{/snippet}
+
+<!-- A range: From and To, each open when empty. -->
+{#snippet counts(f: CountField)}
+	<fieldset class="range" aria-describedby={errors[f] === undefined ? undefined : errorId(f)}>
+		<legend>{countLabels[f]}</legend>
+		<label for={inputId(f)}>From</label>
+		<input
+			id={inputId(f)}
+			type="number"
+			min="0"
+			max={maxCount}
+			step="1"
+			inputmode="numeric"
+			bind:value={form.counts[f].min}
+			aria-invalid={errors[f] !== undefined}
+		/>
+		<label for="{inputId(f)}-max">To</label>
+		<input
+			id="{inputId(f)}-max"
+			type="number"
+			min="0"
+			max={maxCount}
+			step="1"
+			inputmode="numeric"
+			bind:value={form.counts[f].max}
+			aria-invalid={errors[f] !== undefined}
+		/>
+	</fieldset>
+	{@render error(f)}
+{/snippet}
+
+{#snippet dates(f: DateField)}
+	<fieldset class="range" aria-describedby={errors[f] === undefined ? undefined : errorId(f)}>
+		<legend>{dateLabels[f]}</legend>
+		<label for={inputId(f)}>From</label>
+		<input id={inputId(f)} type="date" bind:value={form.dates[f].from} aria-invalid={errors[f] !== undefined} />
+		<label for="{inputId(f)}-to">To</label>
+		<input id="{inputId(f)}-to" type="date" bind:value={form.dates[f].to} aria-invalid={errors[f] !== undefined} />
+	</fieldset>
+	{@render error(f)}
+{/snippet}
 
 <style>
 	/* The list's container query (WorkList) decides: wide shows the form, narrow the button. */
@@ -355,8 +578,38 @@
 	}
 
 	select,
-	input[type='search'] {
+	input[type='search'],
+	input[type='text'] {
 		font-weight: normal;
+	}
+
+	.hint {
+		color: var(--color-muted);
+		font-size: 0.875rem;
+		font-weight: normal;
+	}
+
+	/* From and To on rows of their own: the sidebar is too narrow for two date inputs. */
+	.range {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		gap: var(--space-1) var(--space-2);
+		align-items: center;
+	}
+
+	.range input {
+		box-sizing: border-box;
+		width: 100%;
+	}
+
+	details {
+		margin-bottom: var(--space-3);
+	}
+
+	summary {
+		margin-bottom: var(--space-2);
+		font-weight: bold;
+		cursor: pointer;
 	}
 
 	fieldset {
@@ -369,6 +622,12 @@
 		margin-bottom: var(--space-1);
 		padding: 0;
 		font-weight: bold;
+	}
+
+	.range legend {
+		/* A legend isn't a grid item; float takes it out of the box's top border. */
+		float: left;
+		grid-column: 1 / -1;
 	}
 
 	fieldset label,

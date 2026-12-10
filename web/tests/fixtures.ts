@@ -39,6 +39,7 @@ type AccountKey =
 	| 'fandoms'
 	| 'filters'
 	| 'tag_filters'
+	| 'range_filters'
 	| 'screenshots'
 	| 'reset_both'
 	| 'reset_password'

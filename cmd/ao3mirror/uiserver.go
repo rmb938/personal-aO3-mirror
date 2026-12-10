@@ -142,6 +142,7 @@ func uiServerConfig(dir, url string) config.Config {
 	cfg.API.Rate.UIPerMin = 100_000
 	cfg.API.Rate.LoginPerMin = 100_000
 	cfg.API.Rate.RefreshPerMin = 100_000
+	cfg.API.Rate.SearchPerMin = 100_000
 	cfg.API.Rate.SignupPerHour = 100_000
 	return cfg
 }

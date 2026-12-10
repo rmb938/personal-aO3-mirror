@@ -3,12 +3,28 @@
 // and bookmarks keep it. A value the API would refuse is left out, so a URL these accept never
 // gets a 422; the list rewrites the URL without it and says so.
 //
-// Stages 14a and 14b-2: q, sort, direction, the tags to include and exclude (repeated `tag` and
-// `exclude_tag` params, IDs never names) and the yes/no filters. The rest of WorkQuery comes in
-// 14c.
+// All of WorkQuery: q, sort, direction, the tags to include and exclude (repeated `tag` and
+// `exclude_tag` params, IDs never names), the yes/no filters, language, statuses (repeated
+// `status`), the count ranges (`words_min` … `bookmarks_max`) and the date ranges
+// (`revised_from` … `published_to`).
 
-import { SortDirection, type WorkQueryRequest, WorkSort } from '#lib/api/api.gen.ts';
+import {
+	type CountRange,
+	type DateRange,
+	SortDirection,
+	type WorkQueryRequest,
+	WorkQueryRequestStatusesItem,
+	WorkSort
+} from '#lib/api/api.gen.ts';
 import { parseId } from '#lib/work/meta.ts';
+
+/** The counters a works list can bound, in WorkQuery's order. */
+export const countFields = ['words', 'kudos', 'hits', 'comments', 'bookmarks'] as const;
+export type CountField = (typeof countFields)[number];
+
+/** The dates a works list can bound, in WorkQuery's order. */
+export const dateFields = ['revised', 'published'] as const;
+export type DateField = (typeof dateFields)[number];
 
 /** The query params these read and write, in the order a URL lists them. */
 const params = [
@@ -20,14 +36,49 @@ const params = [
 	'complete',
 	'crossover',
 	'single_chapter',
-	'fetched'
-] as const;
+	'fetched',
+	'language',
+	'status',
+	'words_min',
+	'words_max',
+	'kudos_min',
+	'kudos_max',
+	'hits_min',
+	'hits_max',
+	'comments_min',
+	'comments_max',
+	'bookmarks_min',
+	'bookmarks_max',
+	'revised_from',
+	'revised_to',
+	'published_from',
+	'published_to'
+] as const satisfies readonly (
+	| keyof WorkQueryRequest
+	| 'tag'
+	| 'exclude_tag'
+	| 'status'
+	| `${CountField}_${'min' | 'max'}`
+	| `${DateField}_${'from' | 'to'}`
+)[];
+
+type Param = (typeof params)[number];
+
+/** The query params that hold a list (the param repeated). */
+type ListParam = 'tag' | 'exclude_tag' | 'status';
 
 /** The query params that hold one value. */
-type SingleParam = Exclude<(typeof params)[number], 'tag' | 'exclude_tag'>;
+type SingleParam = Exclude<Param, ListParam>;
 
 /** The API's cap on each tag list (`tag_ids`, `exclude_tag_ids`). */
 export const maxFilterTags = 20;
+
+/** The API's caps on a range bound and on `language` (internal/web/api/request/work_query.go). */
+export const maxCount = 2 ** 31 - 1;
+export const maxLanguageRunes = 100;
+
+/** The statuses `statuses` takes, in the API's order. */
+export const workStatuses = Object.values(WorkQueryRequestStatusesItem);
 
 /** What the URL asks for, and the params it holds that can't be used. */
 export interface ParsedWorkQuery {
@@ -76,19 +127,21 @@ export function parseWorkQuery(url: Location): ParsedWorkQuery {
 	if (direction !== undefined) {
 		query.direction = direction as SortDirection;
 	}
-	// A tag list is used whole or not at all: IDs, distinct, at most 20 (the API's rules).
-	const readIds = (name: 'tag' | 'exclude_tag'): number[] | undefined => {
+	// A list is used whole or not at all: each value usable, distinct, at most `max` (the API's
+	// rules).
+	const readList = <T>(name: ListParam, parse: (raw: string) => T | undefined, max: number): T[] | undefined => {
 		const raws = search.getAll(name).filter((raw) => raw !== '');
 		if (raws.length === 0) {
 			return undefined;
 		}
-		const ids = raws.map(parseId);
-		if (ids.length > maxFilterTags || ids.some((id) => id === undefined) || new Set(ids).size !== ids.length) {
+		const values = raws.map(parse);
+		if (values.length > max || values.some((v) => v === undefined) || new Set(values).size !== values.length) {
 			dropped.push(name);
 			return undefined;
 		}
-		return ids as number[];
+		return values as T[];
 	};
+	const readIds = (name: 'tag' | 'exclude_tag') => readList(name, parseId, maxFilterTags);
 	const tagIds = readIds('tag');
 	if (tagIds !== undefined) {
 		query.tag_ids = tagIds;
@@ -107,7 +160,108 @@ export function parseWorkQuery(url: Location): ParsedWorkQuery {
 	if (read('single_chapter', (raw) => raw === '1') !== undefined) {
 		query.single_chapter = true;
 	}
+	const language = read('language', (raw) => languageProblem(raw) === undefined);
+	if (language !== undefined) {
+		query.language = language;
+	}
+	const statuses = readList('status', parseStatus, workStatuses.length);
+	if (statuses !== undefined) {
+		query.statuses = statuses;
+	}
+	// A range whose ends are each usable but cross is dropped whole: which end was meant is
+	// anyone's guess.
+	const readCount = (name: SingleParam): number | undefined => {
+		const raw = read(name, (r) => parseCount(r) !== undefined);
+		return raw === undefined ? undefined : parseCount(raw);
+	};
+	for (const field of countFields) {
+		const range = countRange(readCount(`${field}_min`), readCount(`${field}_max`));
+		if (range === null) {
+			dropped.push(`${field}_min`, `${field}_max`);
+		} else if (range !== undefined) {
+			query[field] = range;
+		}
+	}
+	for (const field of dateFields) {
+		const from = read(`${field}_from`, isDate);
+		const to = read(`${field}_to`, isDate);
+		const range = dateRange(from, to);
+		if (range === null) {
+			dropped.push(`${field}_from`, `${field}_to`);
+		} else if (range !== undefined) {
+			query[field] = range;
+		}
+	}
 	return { query, dropped };
+}
+
+/**
+ * The count range from `min` to `max` (each may be open): undefined when both are open, null when
+ * they cross.
+ */
+export function countRange(min: number | undefined, max: number | undefined): CountRange | null | undefined {
+	if (min !== undefined && max !== undefined && min > max) {
+		return null;
+	}
+	if (min === undefined && max === undefined) {
+		return undefined;
+	}
+	return { ...(min === undefined ? {} : { min }), ...(max === undefined ? {} : { max }) };
+}
+
+/**
+ * The date range from `from` to `to` (YYYY-MM-DD; each may be open): undefined when both are
+ * open, null when they cross.
+ */
+export function dateRange(from: string | undefined, to: string | undefined): DateRange | null | undefined {
+	const f = from === '' ? undefined : from;
+	const t = to === '' ? undefined : to;
+	// YYYY-MM-DD compares as text in date order.
+	if (f !== undefined && t !== undefined && f > t) {
+		return null;
+	}
+	if (f === undefined && t === undefined) {
+		return undefined;
+	}
+	return { ...(f === undefined ? {} : { from: f }), ...(t === undefined ? {} : { to: t }) };
+}
+
+/** A range bound: a whole number from 0 to maxCount, written without leading zeros. */
+function parseCount(raw: string): number | undefined {
+	if (!/^(0|[1-9][0-9]*)$/.test(raw)) {
+		return undefined;
+	}
+	const n = Number(raw);
+	return n <= maxCount ? n : undefined;
+}
+
+/** Whether `raw` is a calendar date, YYYY-MM-DD, as Go's time.DateOnly parses one. */
+export function isDate(raw: string): boolean {
+	const m = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/.exec(raw);
+	if (m === null) {
+		return false;
+	}
+	const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+	const date = new Date(0);
+	date.setUTCFullYear(y, mo - 1, d);
+	return date.getUTCFullYear() === y && date.getUTCMonth() === mo - 1 && date.getUTCDate() === d;
+}
+
+function parseStatus(raw: string): WorkQueryRequestStatusesItem | undefined {
+	return workStatuses.find((s) => s === raw);
+}
+
+/**
+ * Why the API would refuse `language`, or undefined when it would take it: 1 to 100 characters
+ * with no control characters.
+ */
+export function languageProblem(language: string): string | undefined {
+	// eslint-disable-next-line @typescript-eslint/no-misused-spread -- code points are meant, not graphemes
+	const runes = [...language].length;
+	if (!language.isWellFormed() || runes < 1 || runes > maxLanguageRunes || /\p{Cc}/u.test(language)) {
+		return `A language must be 1 to ${String(maxLanguageRunes)} characters, with no control characters.`;
+	}
+	return undefined;
 }
 
 /**
@@ -123,7 +277,8 @@ export function workQueryHref(url: Location, query: WorkQueryRequest): string {
 	}
 	const flag = (v: boolean | undefined) => (v === undefined ? undefined : v ? '1' : '0');
 	const ids = (list: number[] | undefined) => list?.map(String) ?? [];
-	const values: Record<(typeof params)[number], string | string[] | undefined> = {
+	const count = (n: number | undefined) => (n === undefined ? undefined : String(n));
+	const values: Record<Param, string | string[] | undefined> = {
 		q: query.q,
 		sort: query.sort,
 		direction: query.direction,
@@ -132,7 +287,23 @@ export function workQueryHref(url: Location, query: WorkQueryRequest): string {
 		complete: flag(query.complete),
 		crossover: flag(query.crossover),
 		single_chapter: query.single_chapter === true ? '1' : undefined,
-		fetched: flag(query.fetched)
+		fetched: flag(query.fetched),
+		language: query.language,
+		status: query.statuses ?? [],
+		words_min: count(query.words?.min),
+		words_max: count(query.words?.max),
+		kudos_min: count(query.kudos?.min),
+		kudos_max: count(query.kudos?.max),
+		hits_min: count(query.hits?.min),
+		hits_max: count(query.hits?.max),
+		comments_min: count(query.comments?.min),
+		comments_max: count(query.comments?.max),
+		bookmarks_min: count(query.bookmarks?.min),
+		bookmarks_max: count(query.bookmarks?.max),
+		revised_from: query.revised?.from,
+		revised_to: query.revised?.to,
+		published_from: query.published?.from,
+		published_to: query.published?.to
 	};
 	for (const name of params) {
 		const v = values[name];

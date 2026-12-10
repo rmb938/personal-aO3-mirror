@@ -65,20 +65,21 @@ type Seeded struct {
 // test that changes an account (its password, recovery codes, sessions, login backoff, last
 // TOTP step) never disturbs another group. Each username is "e2e_" plus the key.
 var Accounts = []string{
-	"reader",      // signing in and out (web/tests/login.spec.ts)
-	"sessions",    // the account page's sessions list
-	"password",    // changing the password
-	"recovery",    // replacing the recovery codes
-	"works",       // reading works (web/tests/work.spec.ts)
-	"settings",    // the reader settings (web/tests/settings.spec.ts)
-	"places",      // saved reading places (web/tests/places.spec.ts)
-	"reading",     // the Currently reading page (web/tests/reading.spec.ts)
-	"epub",        // EPUB downloads (web/tests/epub.spec.ts)
-	"browse",      // the series, tag, creator and collection pages (web/tests/browse.spec.ts)
-	"fandoms",     // the Fandoms pages and the header's browse links (web/tests/fandoms.spec.ts)
-	"filters",     // sorting and filtering works lists (web/tests/filters.spec.ts)
-	"tag_filters", // the filter panel's tag picker (web/tests/tag-filters.spec.ts)
-	"screenshots", // the UI screenshots for pull requests (web/tests/screenshots.spec.ts)
+	"reader",        // signing in and out (web/tests/login.spec.ts)
+	"sessions",      // the account page's sessions list
+	"password",      // changing the password
+	"recovery",      // replacing the recovery codes
+	"works",         // reading works (web/tests/work.spec.ts)
+	"settings",      // the reader settings (web/tests/settings.spec.ts)
+	"places",        // saved reading places (web/tests/places.spec.ts)
+	"reading",       // the Currently reading page (web/tests/reading.spec.ts)
+	"epub",          // EPUB downloads (web/tests/epub.spec.ts)
+	"browse",        // the series, tag, creator and collection pages (web/tests/browse.spec.ts)
+	"fandoms",       // the Fandoms pages and the header's browse links (web/tests/fandoms.spec.ts)
+	"filters",       // sorting and filtering works lists (web/tests/filters.spec.ts)
+	"tag_filters",   // the filter panel's tag picker (web/tests/tag-filters.spec.ts)
+	"range_filters", // the filter panel's ranges, language and statuses (web/tests/range-filters.spec.ts)
+	"screenshots",   // the UI screenshots for pull requests (web/tests/screenshots.spec.ts)
 	// Each reset test resets its own account (web/tests/reset.spec.ts), through the reset link
 	// of the same key (resets).
 	"reset_both",
