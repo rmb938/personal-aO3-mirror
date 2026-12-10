@@ -100,6 +100,20 @@ test('login and account pages', async ({ page, server }) => {
 		await include.fill('fixture fandom');
 		await expect(suggestions.getByRole('option').first()).toBeVisible();
 	});
+
+	// The ranges, language and statuses: a link with one under More filters opens it, and a
+	// range whose ends cross is refused.
+	await page.goto('/?words_min=1000&revised_from=2025-01-01&language=English&kudos_min=10&status=ok');
+	await expect(page.getByText('3 works', { exact: true })).toBeVisible();
+	const words = panel.getByRole('group', { name: 'Word Count' });
+	await shoot(page, 'home-range-filters', undefined, async () => {
+		if ((await filtersButton.isVisible()) && (await filtersButton.getAttribute('aria-expanded')) === 'false') {
+			await filtersButton.click();
+		}
+		await words.getByLabel('To').fill('500');
+		await panel.getByRole('button', { name: 'Sort and filter' }).click();
+		await expect(panel.getByRole('alert')).toHaveText('From must not be more than To.');
+	});
 	await page.goto('/');
 
 	// The Fandoms page from the header, then the medium's fandoms.

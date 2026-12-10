@@ -992,7 +992,22 @@ Same workflow as Part 4: one PR per stage, `/clear` between, the session stops f
     (`tests/tag-filters.spec.ts`) covers picking by click and keyboard, include and exclude,
     a link's chips (with a missing ID) and removing them, the two-character wait, no matches,
     a 429 and the tag page's link; a screenshot shows the chips and open suggestions.
-  - [ ] **14c. Ranges, dates, language, statuses.** The rest of `WorkQuery`.
+  - [x] **14c. Ranges, dates, language, statuses.** The rest of `WorkQuery`.
+    As built: `#lib/search/works.ts` reads and writes `language`, `status` (repeated; used
+    whole or dropped, as tags), `<count>_min`/`_max` for words, kudos, hits, comments and
+    bookmarks (whole numbers 0 to 2^31-1, no leading zeros) and `<date>_from`/`_to` for
+    revised and published (calendar dates, YYYY-MM-DD). A range whose ends cross drops both
+    params. The panel follows AO3's sidebar order: Word Count and Date Updated (From/To) after
+    the yes/no filters, then Search within results and Language (a text box, matched exactly,
+    "As AO3 names it"). The rest (Kudos, Hits, Comments, Bookmarks, Date Posted and "Status on
+    AO3" checkboxes) are under a "More filters" disclosure, opened when the URL sets one of
+    them. A crossed range is refused on submit with a message under it and focus on its From
+    (opening More filters if needed); the number inputs' own min/max/step cover the rest.
+    `ui-server` now raises `search_per_min` with the other limits, since the run's QUERY
+    calls passed 30 a minute (the 429 tests mock theirs). A new seeded `range_filters` account;
+    Playwright (`tests/range-filters.spec.ts`) covers a word count and date, crossed ranges
+    (one under More filters), language, the More filters counts and statuses, and a link with
+    unusable ranges; a screenshot shows the panel with More filters open and a crossed range.
   - [ ] **14d. Tag and creator search pages.** `/tags` (name, types, canonical, sort by name
     or uses) and `/creators` (name, sort by name or works).
 - [ ] **15. Sources, jobs, status (read-only).**
