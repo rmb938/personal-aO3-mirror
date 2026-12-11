@@ -9,8 +9,8 @@
 	import { onDestroy } from 'svelte';
 
 	import { queryTags, type TagListItem, TagSort } from '#lib/api/api.gen.ts';
-	import { problemSlug } from '#lib/api/problem.ts';
-	import { describeFailure, plural, retryAfterSeconds, unreachable } from '#lib/auth/messages.ts';
+	import { plural, unreachable } from '#lib/auth/messages.ts';
+	import { searchFailure } from '#lib/search/failure.ts';
 	import { minPickerChars, pickerOrder, tagNameProblem } from '#lib/search/tags.ts';
 	import { maxFilterTags } from '#lib/search/works.ts';
 	import { tagTypeLabel } from '#lib/work/meta.ts';
@@ -96,17 +96,10 @@
 			if (res.status === 200) {
 				suggestions = pickerOrder(res.data.items, taken);
 				note = suggestions.length === 0 ? 'No mirrored tag matches.' : '';
-			} else if (problemSlug(res.data) === 'rate-limited') {
-				const wait = retryAfterSeconds(res.headers);
-				suggestions = [];
-				note =
-					wait === undefined
-						? 'Searching too fast. Try again in a moment.'
-						: `Searching too fast. Try again in ${plural(wait, 'second')}.`;
 			} else if (res.status !== 401) {
 				// A 401 fired onSessionLost: the layout is on its way to the login page.
 				suggestions = [];
-				note = describeFailure(res, '').text;
+				note = searchFailure(res);
 			}
 			active = -1;
 			open = true;

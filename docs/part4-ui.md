@@ -945,7 +945,7 @@ Same workflow as Part 4: one PR per stage, `/clear` between, the session stops f
     `Seeded.tags["Fixture Media"]` and a new `fandoms` account. Playwright
     (`tests/fandoms.spec.ts`) covers the nav, both pages, sort and paging (with the API's
     totals raised), the links to tag pages and 404s.
-- [ ] **14. Sort, filter and search.**
+- [x] **14. Sort, filter and search.**
   - [x] **14a. Filter state and the simple filters.** The `#lib/search/` module and the panel
     with `q`, sort, direction and the yes/no/either filters, on every works list (`GET` →
     `QUERY` when filtered).
@@ -1008,8 +1008,29 @@ Same workflow as Part 4: one PR per stage, `/clear` between, the session stops f
     Playwright (`tests/range-filters.spec.ts`) covers a word count and date, crossed ranges
     (one under More filters), language, the More filters counts and statuses, and a link with
     unusable ranges; a screenshot shows the panel with More filters open and a crossed range.
-  - [ ] **14d. Tag and creator search pages.** `/tags` (name, types, canonical, sort by name
+  - [x] **14d. Tag and creator search pages.** `/tags` (name, types, canonical, sort by name
     or uses) and `/creators` (name, sort by name or works).
+    As built: both pages are a form above the results, after AO3's tag search. `/tags` has
+    Tag name, Types (a checkbox per type, none meaning any), Wrangling status (Any, Canonical,
+    Not canonical), Sort by (Name, Uses) and Direction; each result reads "Fandom: <name>
+    (uses)", linking to its tag page. `/creators` has Name (words in the pseud or login), Sort
+    by (Name, Works) and Direction; each result is the pseud linking to its page, the login in
+    brackets when it differs, and its works count. The search is in the URL
+    (`#lib/search/tags.ts`, `#lib/search/creators.ts`, unit-tested: `name`, repeated `type`,
+    `canonical` 1/0, `sort`, `direction`; defaults left out) and runs on submit; with nothing
+    set the page lists every stored tag or creator. Neither has a GET route, so every load is a
+    QUERY under the search rate limit. A name the API would refuse is caught on submit with a
+    message under it (`#lib/search/names.ts`, shared with the tag picker). The URL reading and
+    writing that works lists had (one value, a whole list, the href, the rewrite of a link
+    with unusable params) moved to `#lib/search/params.ts`, and the "Searching too fast"
+    message to `#lib/search/failure.ts`, for the works lists, the tag picker and these pages;
+    `#lib/search/SearchResults.svelte` (generic over the query and list) shows the count,
+    results and pager, 50 a page. The header's browse row gains Tags and Creators, marked on
+    their search pages and on the tag and creator pages below them. A new seeded `searches`
+    account; Playwright (`tests/searches.spec.ts`) covers both searches from the header (the
+    QUERY bodies, URLs, sort and direction, Back, the links to tag and creator pages), Clear
+    search, a refused name never sent, a rewritten link, paging (with the API's total raised),
+    a 429 and no matches; screenshots show both pages with a search run.
 - [ ] **15. Sources, jobs, status (read-only).**
   - [ ] **15a. Status and sources.** `/status`; `/sources` (paged, state, counts, next poll);
     `/sources/[id]` (every field, backfill progress, last error, its recent jobs).

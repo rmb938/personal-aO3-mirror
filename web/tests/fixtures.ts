@@ -40,6 +40,7 @@ type AccountKey =
 	| 'filters'
 	| 'tag_filters'
 	| 'range_filters'
+	| 'searches'
 	| 'screenshots'
 	| 'reset_both'
 	| 'reset_password'

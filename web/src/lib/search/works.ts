@@ -18,6 +18,10 @@ import {
 } from '#lib/api/api.gen.ts';
 import { parseId } from '#lib/work/meta.ts';
 
+import { hrefWith, isOneOf, type Location, ParamReader, sortDirections } from './params.ts';
+
+const workSorts = Object.values(WorkSort);
+
 /** The counters a works list can bound, in WorkQuery's order. */
 export const countFields = ['words', 'kudos', 'hits', 'comments', 'bookmarks'] as const;
 export type CountField = (typeof countFields)[number];
@@ -87,9 +91,6 @@ export interface ParsedWorkQuery {
 	dropped: string[];
 }
 
-/** The parts of a URL these read: a URL, or SvelteKit's read-only `page.url`. */
-type Location = Pick<URL, 'pathname' | 'search'>;
-
 /** The API's caps on `q` (internal/web/api/request/work_query.go). */
 const maxQueryRunes = 256;
 const maxTerms = 16;
@@ -99,48 +100,26 @@ const maxTerms = 16;
  * API takes is not in `query`; the ones present but unusable are named in `dropped`.
  */
 export function parseWorkQuery(url: Location): ParsedWorkQuery {
-	const search = new URLSearchParams(url.search);
+	const reader = new ParamReader(url);
 	const query: WorkQueryRequest = {};
-	const dropped: string[] = [];
-	const read = (name: SingleParam, ok: (raw: string) => boolean): string | undefined => {
-		const raw = search.get(name);
-		if (raw === null || raw === '') {
-			return undefined;
-		}
-		if (search.getAll(name).length > 1 || !ok(raw)) {
-			dropped.push(name);
-			return undefined;
-		}
-		return raw;
-	};
+	const dropped = reader.dropped;
+	const read = (name: SingleParam, ok: (raw: string) => boolean) => reader.one(name, ok);
+	const readList = <T>(name: ListParam, parse: (raw: string) => T | undefined, max: number) =>
+		reader.list(name, parse, max);
 
 	const q = read('q', (raw) => searchTextProblem(raw) === undefined);
 	if (q !== undefined) {
 		query.q = q;
 	}
 	// best_match ranks by the search text, so it needs q.
-	const sort = read('sort', (raw) => isWorkSort(raw) && (raw !== WorkSort.best_match || q !== undefined));
+	const sort = read('sort', (raw) => isOneOf(workSorts, raw) && (raw !== WorkSort.best_match || q !== undefined));
 	if (sort !== undefined) {
 		query.sort = sort as WorkSort;
 	}
-	const direction = read('direction', isSortDirection);
+	const direction = read('direction', (raw) => isOneOf(sortDirections, raw));
 	if (direction !== undefined) {
 		query.direction = direction as SortDirection;
 	}
-	// A list is used whole or not at all: each value usable, distinct, at most `max` (the API's
-	// rules).
-	const readList = <T>(name: ListParam, parse: (raw: string) => T | undefined, max: number): T[] | undefined => {
-		const raws = search.getAll(name).filter((raw) => raw !== '');
-		if (raws.length === 0) {
-			return undefined;
-		}
-		const values = raws.map(parse);
-		if (values.length > max || values.some((v) => v === undefined) || new Set(values).size !== values.length) {
-			dropped.push(name);
-			return undefined;
-		}
-		return values as T[];
-	};
 	const readIds = (name: 'tag' | 'exclude_tag') => readList(name, parseId, maxFilterTags);
 	const tagIds = readIds('tag');
 	if (tagIds !== undefined) {
@@ -270,15 +249,10 @@ export function languageProblem(language: string): string | undefined {
  * list).
  */
 export function workQueryHref(url: Location, query: WorkQueryRequest): string {
-	const search = new URLSearchParams(url.search);
-	search.delete('page');
-	for (const name of params) {
-		search.delete(name);
-	}
 	const flag = (v: boolean | undefined) => (v === undefined ? undefined : v ? '1' : '0');
 	const ids = (list: number[] | undefined) => list?.map(String) ?? [];
 	const count = (n: number | undefined) => (n === undefined ? undefined : String(n));
-	const values: Record<Param, string | string[] | undefined> = {
+	return hrefWith(url, params, {
 		q: query.q,
 		sort: query.sort,
 		direction: query.direction,
@@ -304,27 +278,7 @@ export function workQueryHref(url: Location, query: WorkQueryRequest): string {
 		revised_to: query.revised?.to,
 		published_from: query.published?.from,
 		published_to: query.published?.to
-	};
-	for (const name of params) {
-		const v = values[name];
-		for (const one of Array.isArray(v) ? v : [v]) {
-			if (one !== undefined && one !== '') {
-				search.append(name, one);
-			}
-		}
-	}
-	const qs = search.toString();
-	return qs === '' ? url.pathname : `${url.pathname}?${qs}`;
-}
-
-/** `url` without the params `dropped` names, for rewriting a URL that held unusable ones. */
-export function withoutParams(url: Location, dropped: readonly string[]): string {
-	const search = new URLSearchParams(url.search);
-	for (const name of dropped) {
-		search.delete(name);
-	}
-	const qs = search.toString();
-	return qs === '' ? url.pathname : `${url.pathname}?${qs}`;
+	});
 }
 
 /**
@@ -415,12 +369,4 @@ export function searchTerms(q: string): SearchTerm[] {
 		rest = rest.slice(end);
 	}
 	return out;
-}
-
-function isWorkSort(raw: string): boolean {
-	return (Object.values(WorkSort) as string[]).includes(raw);
-}
-
-function isSortDirection(raw: string): boolean {
-	return (Object.values(SortDirection) as string[]).includes(raw);
 }

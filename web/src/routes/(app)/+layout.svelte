@@ -26,14 +26,15 @@
 	let status: Status = $state({ kind: 'checking' });
 	let loggingOut = $state(false);
 
+	/** A link for everything under `base`: the page itself and the pages below it. */
+	const under = (base: string) => (path: string) => path === base || path.startsWith(`${base}/`);
+
 	/** The header's second row: where to browse, the one the page is under marked. */
 	const browse = [
 		{ label: 'Works', href: resolve('/(app)'), current: (path: string) => path === '/' },
-		{
-			label: 'Fandoms',
-			href: resolve('/(app)/media'),
-			current: (path: string) => path === '/media' || path.startsWith('/media/')
-		}
+		{ label: 'Fandoms', href: resolve('/(app)/media'), current: under('/media') },
+		{ label: 'Tags', href: resolve('/(app)/tags'), current: under('/tags') },
+		{ label: 'Creators', href: resolve('/(app)/creators'), current: under('/creators') }
 	];
 	// Set once the session is known to be gone; the login page is loading.
 	let leaving = false;

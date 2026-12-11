@@ -126,6 +126,15 @@ test('login and account pages', async ({ page, server }) => {
 	await page.goBack();
 	await page.goBack();
 
+	// The tag and creator searches, each with a search run.
+	await page.goto('/tags?name=fixture&type=Fandom&type=Character&canonical=1&sort=uses');
+	await expect(page.getByRole('list', { name: 'Results' }).getByRole('listitem').first()).toBeVisible();
+	await shoot(page, 'tags-search');
+	await page.goto('/creators?name=fixture');
+	await expect(page.getByRole('list', { name: 'Results' }).getByRole('listitem').first()).toBeVisible();
+	await shoot(page, 'creators-search');
+	await page.goto('/');
+
 	// A work's first chapter, with the partial-series banner and the chapter's images.
 	await page.getByRole('link', { name: 'Fixture Work Chaptered' }).click();
 	await expect(page.getByRole('note')).toBeVisible();
