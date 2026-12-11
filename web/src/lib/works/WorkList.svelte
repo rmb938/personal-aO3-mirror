@@ -13,9 +13,10 @@
 	import { page } from '$app/state';
 
 	import type { listWorksResponse, SortDirection, WorkList, WorkQueryRequest, WorkSort } from '#lib/api/api.gen.ts';
-	import { problemSlug } from '#lib/api/problem.ts';
-	import { describeFailure, plural, retryAfterSeconds, unreachable } from '#lib/auth/messages.ts';
-	import { needsSearch, parseWorkQuery, withoutParams } from '#lib/search/works.ts';
+	import { unreachable } from '#lib/auth/messages.ts';
+	import { droppedNotice, withoutParams } from '#lib/search/params.ts';
+	import { searchFailure } from '#lib/search/failure.ts';
+	import { needsSearch, parseWorkQuery } from '#lib/search/works.ts';
 	import WorkBlurb from '#lib/work/WorkBlurb.svelte';
 
 	import Pager from './Pager.svelte';
@@ -66,15 +67,9 @@
 			}
 			if (res.status === 200) {
 				list = res.data;
-			} else if (problemSlug(res.data) === 'rate-limited') {
-				const wait = retryAfterSeconds(res.headers);
-				error =
-					wait === undefined
-						? 'Searching too fast. Try again in a moment.'
-						: `Searching too fast. Try again in ${plural(wait, 'second')}.`;
 			} else if (res.status !== 401) {
 				// A 401 fired onSessionLost: the layout is on its way to the login page.
-				error = describeFailure(res, '').text;
+				error = searchFailure(res);
 			}
 		} catch {
 			if (mine === latest) {
@@ -88,8 +83,7 @@
 		if (dropped.length > 0) {
 			// Show the list for the URL without them, and say what was left out.
 			const to = withoutParams(page.url, dropped);
-			const names = dropped.join(', ');
-			dropNotice = { text: `Left out filters this link had that can't be used: ${names}.`, at: to };
+			dropNotice = { text: droppedNotice(dropped), at: to };
 			// eslint-disable-next-line svelte/no-navigation-without-resolve -- the current URL's path, already resolved
 			void goto(to, { replace: true, reset: false, state: page.state });
 			return;

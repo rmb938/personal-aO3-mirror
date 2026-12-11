@@ -14,7 +14,6 @@ import {
 	type SearchTerm,
 	searchTerms,
 	searchTextProblem,
-	withoutParams,
 	workQueryHref
 } from './works.ts';
 
@@ -215,13 +214,6 @@ describe('languageProblem', () => {
 
 	it.each(['', 'x'.repeat(101), 'lorem\tipsum', 'lorem \ud800'])('refuses %j', (language) => {
 		expect(languageProblem(language)).toBeDefined();
-	});
-});
-
-describe('withoutParams', () => {
-	it('removes the named params and keeps the rest', () => {
-		expect(withoutParams(at('/?sort=x&page=2&complete=y'), ['sort', 'complete'])).toBe('/?page=2');
-		expect(withoutParams(at('/creators/3?sort=x'), ['sort'])).toBe('/creators/3');
 	});
 });
 

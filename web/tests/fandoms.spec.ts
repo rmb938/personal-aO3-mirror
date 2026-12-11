@@ -24,7 +24,7 @@ function mediumId(server: Server): number {
 test('the header opens Fandoms: each medium with its most used fandoms', async ({ page, server }) => {
 	const seen = await signedIn(page, server, 0);
 	const browse = page.getByRole('navigation', { name: 'Browse' });
-	await expect(browse.getByRole('link')).toHaveText(['Works', 'Fandoms']);
+	await expect(browse.getByRole('link')).toHaveText(['Works', 'Fandoms', 'Tags', 'Creators']);
 	await expect(browse.getByRole('link', { name: 'Works' })).toHaveAttribute('aria-current', 'page');
 
 	await browse.getByRole('link', { name: 'Fandoms' }).click();
