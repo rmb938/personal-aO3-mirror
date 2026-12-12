@@ -59,6 +59,8 @@ type Seeded struct {
 	Series []int64           `json:"series"`
 	// Tags are the IDs of the tags the browse tests open, by (fixture) tag name.
 	Tags map[string]int64 `json:"tags"`
+	// Sources are the seeded sources' IDs, by key (SourceActive …).
+	Sources map[string]int64 `json:"sources"`
 }
 
 // Accounts are the seeded accounts' keys in Seeded.Accounts, each for one group of tests, so a
@@ -80,6 +82,7 @@ var Accounts = []string{
 	"tag_filters",   // the filter panel's tag picker (web/tests/tag-filters.spec.ts)
 	"range_filters", // the filter panel's ranges, language and statuses (web/tests/range-filters.spec.ts)
 	"searches",      // the tag and creator search pages (web/tests/searches.spec.ts)
+	"sources",       // the status and sources pages (web/tests/sources.spec.ts)
 	"screenshots",   // the UI screenshots for pull requests (web/tests/screenshots.spec.ts)
 	// Each reset test resets its own account (web/tests/reset.spec.ts), through the reset link
 	// of the same key (resets).
@@ -148,21 +151,19 @@ func Seed(ctx context.Context, dirs Dirs, log *slog.Logger) (Seeded, error) {
 		return Seeded{}, err
 	}
 	now := time.Now()
-	tags, err := seedContent(ctx, dirs, log, now)
-	if err != nil {
+	seeded := Seeded{
+		Works:  []int64{WorkChaptered, WorkOneShot, WorkAnonymous, WorkHostile},
+		Series: []int64{SeriesPartial},
+	}
+	if err := seedContent(ctx, dirs, log, now, &seeded); err != nil {
 		return Seeded{}, fmt.Errorf("seed content: %w", err)
 	}
 	accs, links, err := seedAccounts(ctx, dirs, log, now)
 	if err != nil {
 		return Seeded{}, fmt.Errorf("seed accounts: %w", err)
 	}
-	return Seeded{
-		Accounts: accs,
-		Links:    links,
-		Works:    []int64{WorkChaptered, WorkOneShot, WorkAnonymous, WorkHostile},
-		Series:   []int64{SeriesPartial},
-		Tags:     tags,
-	}, nil
+	seeded.Accounts, seeded.Links = accs, links
+	return seeded, nil
 }
 
 // requireEmpty accepts an empty directory.
@@ -182,23 +183,24 @@ func requireEmpty(dir *os.Root) (err error) {
 	return nil
 }
 
-// seedContent writes the works, the series, the images and the tags' relations, and returns
-// the tag IDs tests open (seedTags).
-func seedContent(ctx context.Context, dirs Dirs, log *slog.Logger, now time.Time) (tags map[string]int64, err error) {
+// seedContent writes the works, the series, the images, the tags' relations and the sources
+// with their jobs, and records in out the tag IDs tests open (seedTags) and the sources' IDs
+// (seedSources).
+func seedContent(ctx context.Context, dirs Dirs, log *slog.Logger, now time.Time, out *Seeded) (err error) {
 	st, err := store.Open(ctx, dirs.Data, store.Options{Logger: log})
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer func() { err = errors.Join(err, st.Close()) }()
 	imageDir, err := rootdirs.Sub(dirs.Data, dirs.Images, 0o750)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer func() { err = errors.Join(err, imageDir.Close()) }()
 
 	pngBody, err := fixturePNG()
 	if err != nil {
-		return nil, err
+		return err
 	}
 	images := map[string]storedImage{
 		imagePNG: {body: pngBody, contentType: "image/png"},
@@ -206,10 +208,10 @@ func seedContent(ctx context.Context, dirs Dirs, log *slog.Logger, now time.Time
 	}
 	for _, img := range images {
 		if err := img.write(imageDir); err != nil {
-			return nil, err
+			return err
 		}
 	}
-	err = st.InTx(ctx, func(ctx context.Context, tx *store.Tx) error {
+	return st.InTx(ctx, func(ctx context.Context, tx *store.Tx) error {
 		for _, w := range works() {
 			if _, err := tx.PutWorkContent(ctx, w.ID, w.Chapters, w.SkinCSS); err != nil {
 				return err
@@ -251,13 +253,12 @@ func seedContent(ctx context.Context, dirs Dirs, log *slog.Logger, now time.Time
 		if done != len(images) {
 			return fmt.Errorf("marked %d images downloaded, want %d", done, len(images))
 		}
-		tags, err = seedTags(ctx, tx)
+		if out.Tags, err = seedTags(ctx, tx); err != nil {
+			return err
+		}
+		out.Sources, err = seedSources(ctx, tx, now)
 		return err
 	})
-	if err != nil {
-		return nil, err
-	}
-	return tags, nil
 }
 
 // tagInfo is what the seed records as read from each tag's AO3 page, by tag name. Fixture

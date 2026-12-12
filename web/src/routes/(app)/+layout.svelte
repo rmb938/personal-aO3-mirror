@@ -34,7 +34,9 @@
 		{ label: 'Works', href: resolve('/(app)'), current: (path: string) => path === '/' },
 		{ label: 'Fandoms', href: resolve('/(app)/media'), current: under('/media') },
 		{ label: 'Tags', href: resolve('/(app)/tags'), current: under('/tags') },
-		{ label: 'Creators', href: resolve('/(app)/creators'), current: under('/creators') }
+		{ label: 'Creators', href: resolve('/(app)/creators'), current: under('/creators') },
+		{ label: 'Sources', href: resolve('/(app)/sources'), current: under('/sources') },
+		{ label: 'Status', href: resolve('/(app)/status'), current: under('/status') }
 	];
 	// Set once the session is known to be gone; the login page is loading.
 	let leaving = false;
@@ -103,7 +105,7 @@
 			<ReaderSettings />
 			<button type="button" onclick={signOut} disabled={loggingOut}>Log out</button>
 		</span>
-		<!-- Part 4b's browse pages; Tags, Creators, Sources and Status join as their pages land. -->
+		<!-- Part 4b's browse pages and the read-only scraper pages. -->
 		<nav class="browse" aria-label="Browse">
 			{#each browse as b (b.href)}
 				<a href={b.href} aria-current={b.current(page.url.pathname) ? 'page' : undefined}>{b.label}</a>

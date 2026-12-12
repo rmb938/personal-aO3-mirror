@@ -133,6 +133,21 @@ test('login and account pages', async ({ page, server }) => {
 	await page.goto('/creators?name=fixture');
 	await expect(page.getByRole('list', { name: 'Results' }).getByRole('listitem').first()).toBeVisible();
 	await shoot(page, 'creators-search');
+
+	// The read-only scraper pages: status, the sources, the active one and one waiting for
+	// confirmation.
+	await page.goto('/status');
+	await expect(page.getByRole('table', { name: 'Recent failed jobs' })).toBeVisible();
+	await shoot(page, 'status');
+	await page.goto('/sources');
+	await expect(page.getByRole('table', { name: 'Sources' })).toBeVisible();
+	await shoot(page, 'sources');
+	await page.goto(`/sources/${String(server.sources.active)}`);
+	await expect(page.getByRole('table', { name: 'Recent jobs' })).toBeVisible();
+	await shoot(page, 'source');
+	await page.goto(`/sources/${String(server.sources.pending)}`);
+	await expect(page.getByRole('status')).toBeVisible();
+	await shoot(page, 'source-pending');
 	await page.goto('/');
 
 	// A work's first chapter, with the partial-series banner and the chapter's images.

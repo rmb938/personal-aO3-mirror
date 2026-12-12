@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/rmb938/personal-aO3-mirror/internal/dirs/dirstest"
+	"github.com/rmb938/personal-aO3-mirror/internal/model"
 	"github.com/rmb938/personal-aO3-mirror/internal/store"
 	"github.com/rmb938/personal-aO3-mirror/internal/web/api/dto"
 )
@@ -77,6 +78,46 @@ func TestSeed(t *testing.T) {
 		syn, err := tx.TagInfoByID(ctx, seeded.Tags["Fixture Fandom Synonym"])
 		require.NoError(t, err)
 		assert.Equal(t, fandom, syn.MergerID)
+		return nil
+	}))
+}
+
+// TestSeedSources: one source in each state, and the active one has a job in each state.
+func TestSeedSources(t *testing.T) {
+	ctx := context.Background()
+	dirs, _ := testDirs(t)
+	seeded, err := Seed(ctx, dirs, slog.New(slog.DiscardHandler))
+	require.NoError(t, err)
+	st, err := store.Open(ctx, dirs.Data, store.Options{})
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, st.Close()) })
+	require.NoError(t, st.InReadTx(ctx, func(ctx context.Context, tx *store.ReadTx) error {
+		states := map[string]model.SourceState{}
+		for key, id := range seeded.Sources {
+			src, err := tx.GetSource(ctx, id)
+			require.NoError(t, err, key)
+			states[key] = src.State
+		}
+		assert.Equal(t, map[string]model.SourceState{
+			SourceActive: model.SourceActive, SourcePending: model.SourcePendingConfirm, SourcePaused: model.SourcePaused,
+			SourceStopped: model.SourceCancelled, SourceDone: model.SourceDoneBackfill,
+		}, states)
+
+		active, err := tx.FindJobs(ctx, model.JobFilter{SourceID: seeded.Sources[SourceActive], Limit: 20})
+		require.NoError(t, err)
+		jobStates := map[string]int{}
+		for _, j := range active {
+			jobStates[j.State]++
+		}
+		assert.Equal(t, map[string]int{model.JobDone: 1, model.JobQueued: 2, model.JobRunning: 1, model.JobFailed: 1}, jobStates)
+		stopped, err := tx.FindJobs(ctx, model.JobFilter{SourceID: seeded.Sources[SourceStopped], Limit: 20})
+		require.NoError(t, err)
+		require.Len(t, stopped, 1)
+		assert.Equal(t, model.JobCancelled, stopped[0].State)
+
+		hb, err := tx.Heartbeat(ctx)
+		require.NoError(t, err)
+		assert.Equal(t, model.DaemonStopped, hb.Phase, "a stopped daemon reads the same however long the run takes")
 		return nil
 	}))
 }

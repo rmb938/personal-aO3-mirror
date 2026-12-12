@@ -1032,8 +1032,31 @@ Same workflow as Part 4: one PR per stage, `/clear` between, the session stops f
     search, a refused name never sent, a rewritten link, paging (with the API's total raised),
     a 429 and no matches; screenshots show both pages with a search run.
 - [ ] **15. Sources, jobs, status (read-only).**
-  - [ ] **15a. Status and sources.** `/status`; `/sources` (paged, state, counts, next poll);
+  - [x] **15a. Status and sources.** `/status`; `/sources` (paged, state, counts, next poll);
     `/sources/[id]` (every field, backfill progress, last error, its recent jobs).
+    As built: `/status` follows `ao3mirror status`: the daemon (running or not, or never ran
+    with the command to start it; heartbeat, phase, current job, the pacer's interval, failures,
+    breaker, backoff and requests against the daily budget), the mirror's counts, the queue as a
+    table (a row per job kind, a column per state), AO3 requests by outcome, sources by state,
+    partial series (linking their pages), and the latest request errors and failed jobs; it
+    loads once, with a Reload button. `/sources` is a table of 50 a page (the source, as
+    "Tag: <name>" or "Work <id>", state, works mirrored and on AO3, next poll, last error).
+    `/sources/[id=id]` shows every field `source show` prints, a progress bar of works mirrored,
+    the backfill cursor in words, and its 20 most recent jobs; a work or series source links
+    its page, and one waiting for confirmation shows `ao3mirror source confirm <id>`. Times
+    read "3 hours ago" with the date in the tooltip, or both in the field lists
+    (`#lib/ops/When.svelte`); the wording (labels, Go durations, sizes, the backfill cursor) is
+    `#lib/ops/format.ts` (unit-tested), and `#lib/ops/JobTable.svelte` is the jobs table, for
+    15b too. Job IDs stay plain text until 15b's job page. The tables (`table.data`, in a
+    `.table-scroll` box that scrolls sideways on a phone) and the field lists (`dl.fields`) are
+    styled in `app.css`. The header's browse row gains Sources and Status. The seed
+    (`internal/e2eseed/sources.go`) adds a source in each state (`Seeded.sources`, by key), the
+    active one with a job in each state (a retry waiting its turn among them), a tag info job, a
+    cleanly stopped daemon's heartbeat (so "Not running" holds however long the run takes) and
+    three AO3 requests; a new `sources` account. Playwright (`tests/sources.spec.ts`) covers
+    both pages from the header, the daemon running and never run (mocked), a failed load, each
+    source state, more jobs than shown, paging and a 404; screenshots show the status page, the
+    sources, the active source and one waiting for confirmation.
   - [ ] **15b. Jobs.** `/jobs` (state, kind and source filters in the URL, paged) and
     `/jobs/[id]`.
 - [ ] **16. Mirror and open links.**
