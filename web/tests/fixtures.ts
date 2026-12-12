@@ -41,6 +41,7 @@ type AccountKey =
 	| 'tag_filters'
 	| 'range_filters'
 	| 'searches'
+	| 'sources'
 	| 'screenshots'
 	| 'reset_both'
 	| 'reset_password'
@@ -61,6 +62,8 @@ export interface Server {
 	series: number[];
 	/** The IDs of the tags the browse tests open, by (fixture) tag name. */
 	tags: Record<string, number>;
+	/** The seeded sources' IDs, one in each state (internal/e2eseed.SourceActive …). */
+	sources: Record<'active' | 'pending' | 'paused' | 'stopped' | 'done', number>;
 }
 
 function server(): Server {
