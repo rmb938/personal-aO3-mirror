@@ -83,6 +83,7 @@ var Accounts = []string{
 	"range_filters", // the filter panel's ranges, language and statuses (web/tests/range-filters.spec.ts)
 	"searches",      // the tag and creator search pages (web/tests/searches.spec.ts)
 	"sources",       // the status and sources pages (web/tests/sources.spec.ts)
+	"jobs",          // the jobs pages (web/tests/jobs.spec.ts)
 	"screenshots",   // the UI screenshots for pull requests (web/tests/screenshots.spec.ts)
 	// Each reset test resets its own account (web/tests/reset.spec.ts), through the reset link
 	// of the same key (resets).

@@ -17,6 +17,7 @@
 		sourceStateLabels,
 		sourceTitle
 	} from '#lib/ops/format.ts';
+	import { jobsHref } from '#lib/ops/jobs.ts';
 	import JobTable from '#lib/ops/JobTable.svelte';
 	import When from '#lib/ops/When.svelte';
 
@@ -191,7 +192,11 @@
 				<p class="muted">This source has no jobs.</p>
 			{:else}
 				{#if jobs.value.total > jobs.value.items.length}
-					<p>The {jobs.value.items.length} most recent of {jobs.value.total.toLocaleString()} jobs.</p>
+					<p>
+						The {jobs.value.items.length} most recent of {jobs.value.total.toLocaleString()} jobs.
+						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the path is resolved -->
+						<a href={jobsHref(resolve('/(app)/jobs'), { source_id: s.id })}>All its jobs</a>
+					</p>
 				{/if}
 				<JobTable jobs={jobs.value.items} label="Recent jobs" showSource={false} />
 			{/if}
