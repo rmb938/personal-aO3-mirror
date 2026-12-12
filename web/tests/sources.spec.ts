@@ -250,7 +250,8 @@ test('the header opens Sources: each source, and the active one in full with its
 	await expect(jobs.getByRole('row')).toHaveCount(6);
 	await expect(jobs.getByRole('row').filter({ hasText: 'page 3' })).toHaveCount(1);
 	const retry = jobs.getByRole('row').filter({ hasText: 'work 1602' }).getByRole('cell');
-	await expect(retry.nth(3)).toHaveText('Queued (next try in 30 minutes)');
+	// The seed puts the retry 30 minutes after the server started; time has passed since.
+	await expect(retry.nth(3)).toHaveText(/^Queued \(next try in (30|29|28) minutes\)$/);
 	await expect(retry.nth(4)).toHaveText('1 of 5');
 	await expect(retry.nth(7)).toHaveText('rate_limited: fixture retry');
 	const running = jobs.getByRole('row').filter({ hasText: 'work 1601' }).getByRole('cell');
