@@ -1031,7 +1031,7 @@ Same workflow as Part 4: one PR per stage, `/clear` between, the session stops f
     QUERY bodies, URLs, sort and direction, Back, the links to tag and creator pages), Clear
     search, a refused name never sent, a rewritten link, paging (with the API's total raised),
     a 429 and no matches; screenshots show both pages with a search run.
-- [ ] **15. Sources, jobs, status (read-only).**
+- [x] **15. Sources, jobs, status (read-only).**
   - [x] **15a. Status and sources.** `/status`; `/sources` (paged, state, counts, next poll);
     `/sources/[id]` (every field, backfill progress, last error, its recent jobs).
     As built: `/status` follows `ao3mirror status`: the daemon (running or not, or never ran
@@ -1057,8 +1057,25 @@ Same workflow as Part 4: one PR per stage, `/clear` between, the session stops f
     both pages from the header, the daemon running and never run (mocked), a failed load, each
     source state, more jobs than shown, paging and a 404; screenshots show the status page, the
     sources, the active source and one waiting for confirmation.
-  - [ ] **15b. Jobs.** `/jobs` (state, kind and source filters in the URL, paged) and
+  - [x] **15b. Jobs.** `/jobs` (state, kind and source filters in the URL, paged) and
     `/jobs/[id]`.
+    As built: `/jobs` has a form (State, Kind, Source ID) that applies on submit; the filters
+    are in the URL (`state`, `kind`, `source_id`; `#lib/ops/jobs.ts`, unit-tested, over
+    `#lib/search/params.ts`), and a link with unusable ones is rewritten without them with the
+    search pages' note. A source ID that isn't one is refused under its box, never sent. The list
+    is `JobTable`, 50 a page, "Newest first." or, filtered to queued jobs, "In queue order"; with
+    a source filter it names the source ("Jobs of Tag: …", or "(not in your mirror)") and drops
+    the source column. `/jobs/[id=id]` shows every field: the target links the work once a work
+    fetch is done, and always the tag or series of an info job (those are only queued for stored
+    ones); the source links by its title, plus "its jobs"; "Waits until" shows for a queued job
+    held back. Links in: every job ID in `JobTable`, the status page's current job, its request
+    errors' jobs, each nonzero queue count (`/jobs?kind=…&state=…`), "All jobs" and "All failed
+    jobs", and a source's "All its jobs" when it has more than its page shows. The header marks
+    Status on the jobs pages (no nav entry of their own). A new seeded `jobs` account; Playwright
+    (`tests/jobs.spec.ts`) covers the links from the status and source pages, each filter, Back,
+    Clear filters, a refused source ID, a rewritten link, a missing source, paging (with the API's
+    total raised), the retry, tag info and (mocked) done work job pages and a 404; screenshots
+    show the list filtered to a source and the retry's page.
 - [ ] **16. Mirror and open links.**
   - [ ] **16a. `mirror_source_url` on tags (Go).** `dto.Tag` gains it (`ao3url.BasePath` of the
     tag source), hashed like the others; OpenAPI, `make generate`.

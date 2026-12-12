@@ -42,6 +42,7 @@ type AccountKey =
 	| 'range_filters'
 	| 'searches'
 	| 'sources'
+	| 'jobs'
 	| 'screenshots'
 	| 'reset_both'
 	| 'reset_password'

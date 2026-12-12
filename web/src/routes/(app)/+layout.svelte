@@ -36,7 +36,12 @@
 		{ label: 'Tags', href: resolve('/(app)/tags'), current: under('/tags') },
 		{ label: 'Creators', href: resolve('/(app)/creators'), current: under('/creators') },
 		{ label: 'Sources', href: resolve('/(app)/sources'), current: under('/sources') },
-		{ label: 'Status', href: resolve('/(app)/status'), current: under('/status') }
+		// The jobs pages are the status page's queue in full.
+		{
+			label: 'Status',
+			href: resolve('/(app)/status'),
+			current: (path: string) => under('/status')(path) || under('/jobs')(path)
+		}
 	];
 	// Set once the session is known to be gone; the login page is loading.
 	let leaving = false;

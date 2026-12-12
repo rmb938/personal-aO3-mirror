@@ -148,6 +148,19 @@ test('login and account pages', async ({ page, server }) => {
 	await page.goto(`/sources/${String(server.sources.pending)}`);
 	await expect(page.getByRole('status')).toBeVisible();
 	await shoot(page, 'source-pending');
+	// The jobs, filtered to the active source's, and its job waiting to retry.
+	await page.goto(`/jobs?source_id=${String(server.sources.active)}`);
+	await expect(page.getByText('Jobs of Tag: Fixture Fandom')).toBeVisible();
+	await shoot(page, 'jobs');
+	await page
+		.getByRole('table', { name: 'Jobs' })
+		.getByRole('row')
+		.filter({ hasText: 'work 1602' })
+		.getByRole('link')
+		.first()
+		.click();
+	await expect(page.locator('dl.fields')).toContainText('Tag: Fixture Fandom');
+	await shoot(page, 'job');
 	await page.goto('/');
 
 	// A work's first chapter, with the partial-series banner and the chapter's images.

@@ -1,6 +1,6 @@
 <!--
-	A table of jobs (the status page's failed jobs, a source's recent jobs): what each works on,
-	where it stands and its last error. `label` names the table for screen readers; the source
+	A table of jobs (the jobs list, the status page's failed jobs, a source's recent jobs): what
+	each works on, where it stands and its last error. Each job's ID links its page. `label` names the table for screen readers; the source
 	column is left out where every job is the same source's.
 -->
 <script lang="ts">
@@ -33,7 +33,7 @@
 		<tbody>
 			{#each jobs as j (j.id)}
 				<tr>
-					<td class="number">{j.id}</td>
+					<td class="number"><a href={resolve('/(app)/jobs/[id=id]', { id: j.id })}>{j.id}</a></td>
 					<td class="nowrap">{jobKindLabels[j.kind]}</td>
 					<td class="nowrap">{jobTargetText(j)}</td>
 					{#if showSource}

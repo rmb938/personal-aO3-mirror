@@ -156,7 +156,7 @@ test('Status: a running daemon, one that never ran, and a failed load', async ({
 	await page.goto('/status');
 	await expect(daemonState(page)).toHaveText('Running');
 	await expect(field(page, 'Phase')).toHaveText('Running a job');
-	await expect(field(page, 'Current job')).toHaveText('12');
+	await expect(field(page, 'Current job').getByRole('link', { name: 'Job 12' })).toHaveAttribute('href', '/jobs/12');
 	await expect(field(page, 'Next request slot')).toHaveText(/^in \d+ minutes? \(/);
 	await expect(field(page, 'Request interval')).toHaveText('15 seconds, slowed ×2.00');
 	await expect(field(page, 'Failures in a row')).toHaveText('3');

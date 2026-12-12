@@ -7,8 +7,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 
-	import { type DaemonPhase, getStatus, JobState, type Status } from '#lib/api/api.gen.ts';
+	import { type DaemonPhase, getStatus, type JobKind, JobState, type Status } from '#lib/api/api.gen.ts';
 	import { describeFailure, unreachable } from '#lib/auth/messages.ts';
+	import { jobStates, jobsHref } from '#lib/ops/jobs.ts';
 	import {
 		bytesText,
 		countsText,
@@ -33,7 +34,13 @@
 		stopped: 'Stopped'
 	};
 
-	const jobStates = Object.values(JobState);
+	const jobsPath = resolve('/(app)/jobs');
+
+	/** A queue count's link, read out whole: "2 queued backfill jobs". */
+	function queueCountLabel(count: number, state: JobState, kind: JobKind): string {
+		const job = count === 1 ? 'job' : 'jobs';
+		return `${count.toLocaleString()} ${jobStateLabels[state].toLowerCase()} ${jobKindLabels[kind].toLowerCase()} ${job}`;
+	}
 
 	async function load(): Promise<void> {
 		state = { kind: 'loading' };
@@ -94,7 +101,7 @@
 					{/if}
 					{#if d.current_job !== undefined}
 						<dt>Current job</dt>
-						<dd>{d.current_job}</dd>
+						<dd><a href={resolve('/(app)/jobs/[id=id]', { id: d.current_job })}>Job {d.current_job}</a></dd>
 					{/if}
 					{#if d.running && d.waiting_until_at !== undefined}
 						<dt>Next request slot</dt>
@@ -183,7 +190,20 @@
 								<tr>
 									<th scope="row">{jobKindLabels[row.kind]}</th>
 									{#each jobStates as js (js)}
-										<td class="number">{row.counts[js].toLocaleString()}</td>
+										<td class="number">
+											{#if row.counts[js] === 0}
+												0
+											{:else}
+												<!-- eslint-disable svelte/no-navigation-without-resolve -- jobsPath is resolved -->
+												<a
+													href={jobsHref(jobsPath, { kind: row.kind, state: js })}
+													aria-label={queueCountLabel(row.counts[js], js, row.kind)}
+												>
+													{row.counts[js].toLocaleString()}
+												</a>
+												<!-- eslint-enable svelte/no-navigation-without-resolve -->
+											{/if}
+										</td>
 									{/each}
 								</tr>
 							{/each}
@@ -191,6 +211,8 @@
 					</table>
 				</div>
 			{/if}
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- jobsPath is resolved -->
+			<p><a href={jobsHref(jobsPath, {})}>All jobs</a></p>
 		</section>
 
 		<section aria-labelledby="requests">
@@ -258,7 +280,11 @@
 									<td>{r.kind}</td>
 									<td class="wrap">{r.path}</td>
 									<td class="wrap">{r.reason}</td>
-									<td class="number">{r.job_id ?? ''}</td>
+									<td class="number">
+										{#if r.job_id !== undefined}
+											<a href={resolve('/(app)/jobs/[id=id]', { id: r.job_id })}>{r.job_id}</a>
+										{/if}
+									</td>
 								</tr>
 							{/each}
 						</tbody>
@@ -273,6 +299,8 @@
 				<p class="muted">None.</p>
 			{:else}
 				<JobTable jobs={s.failed_jobs} label="Recent failed jobs" />
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- jobsPath is resolved -->
+				<p><a href={jobsHref(jobsPath, { state: JobState.failed })}>All failed jobs</a></p>
 			{/if}
 		</section>
 	{/if}
