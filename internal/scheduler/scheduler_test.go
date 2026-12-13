@@ -520,6 +520,87 @@ func TestSeriesSourceStoresMetadata(t *testing.T) {
 	require.Equal(t, 13145, e.series(3001).Words, "poll refreshes series words")
 }
 
+// TestSeriesSourcePollSettlesMovedWorks: a work that moves from a series source's series to
+// another one (no revision, so no poll would fetch it) is fetched again at the next poll, which
+// settles its series and drops it from the source at once, without waiting for full rescans.
+func TestSeriesSourcePollSettlesMovedWorks(t *testing.T) {
+	e := newEnv(t, 0, nil)
+	ctx := context.Background()
+	work := fixtureBody(t, "work_chaptered.html") // work 1001, part 2 of series 3001
+	page := fixtureBody(t, "series.html")         // lists works 999 and 1001
+	e.srv.Handle("/works/1001", fakeao3.Reply{Body: work})
+	e.srv.Handle("/series/3001", fakeao3.Reply{Body: page})
+	id := e.add("/series/3001")
+	e.drain(10)
+	seen, fetched, err := e.db.SourceWorkCounts(ctx, id)
+	require.NoError(t, err)
+	require.Equal(t, 2, seen, "works 999 and 1001 are members")
+	require.Equal(t, 1, fetched, "1001 is fetched (999 is not on the fake AO3)")
+	n, err := e.db.CountSeriesWorks(ctx, 3001)
+	require.NoError(t, err)
+	require.Equal(t, 2, n)
+	const fetch = "/works/1001?view_full_work=true"
+	require.Equal(t, 1, e.workRequests()[fetch])
+
+	// A poll whose page still lists 1001 fetches nothing more.
+	e.clk.Advance(25 * time.Hour)
+	e.drain(10)
+	require.Equal(t, 1, e.workRequests()[fetch], "a listed work is not fetched again")
+
+	// On AO3 the work moves to series 3002: series 3001 lists 999 and 1002 instead.
+	e.srv.Handle("/series/3001", fakeao3.Reply{Body: strings.ReplaceAll(page, "1001", "1002")})
+	e.srv.Handle("/works/1001", fakeao3.Reply{Body: strings.ReplaceAll(work, "/series/3001", "/series/3002")})
+	e.clk.Advance(25 * time.Hour)
+	e.drain(10)
+	require.Equal(t, 2, e.workRequests()[fetch], "the unlisted work is fetched again")
+	n, err = e.db.CountSeriesWorks(ctx, 3002)
+	require.NoError(t, err)
+	require.Equal(t, 1, n, "its own page put it in series 3002")
+	seen, fetched, err = e.db.SourceWorkCounts(ctx, id)
+	require.NoError(t, err)
+	// 999 and the newly listed 1002 are members; 1001, the only fetched one, left at once.
+	require.Equal(t, [2]int{2, 0}, [2]int{seen, fetched}, "1001 left the series source")
+
+	// Settled: the next poll queues nothing more for it.
+	e.clk.Advance(25 * time.Hour)
+	e.drain(10)
+	require.Equal(t, 2, e.workRequests()[fetch])
+}
+
+// TestSeriesSourcePollBacksOffDisagreement: when AO3's series page leaves out a work whose own
+// page still names the series (a stale cached series page), the fetch settles nothing, so the
+// work stays unlisted. It is fetched again at most once per store.UnlistedRefetchBackoff, not on
+// every poll (polls are 6h apart here).
+func TestSeriesSourcePollBacksOffDisagreement(t *testing.T) {
+	e := newEnv(t, 0, nil)
+	page := fixtureBody(t, "series.html") // lists works 999 and 1001
+	e.srv.Handle("/works/1001", fakeao3.Reply{Body: fixtureBody(t, "work_chaptered.html")})
+	e.srv.Handle("/series/3001", fakeao3.Reply{Body: page})
+	e.add("/series/3001")
+	e.drain(10)
+	const fetch = "/works/1001?view_full_work=true"
+	require.Equal(t, 1, e.workRequests()[fetch])
+
+	// The series page drops 1001; its own page still says part 2 of series 3001.
+	e.srv.Handle("/series/3001", fakeao3.Reply{Body: strings.ReplaceAll(page, "1001", "1002")})
+	poll := func() {
+		e.clk.Advance(7 * time.Hour)
+		e.drain(10)
+	}
+	for range 3 { // 21h since its fetch: within the backoff
+		poll()
+		require.Equal(t, 1, e.workRequests()[fetch], "fetched within the backoff")
+	}
+	poll() // 28h
+	require.Equal(t, 2, e.workRequests()[fetch], "checked again once the backoff passed")
+	for range 3 {
+		poll()
+		require.Equal(t, 2, e.workRequests()[fetch], "the same disagreement doesn't cost a request per poll")
+	}
+	poll()
+	require.Equal(t, 3, e.workRequests()[fetch], "at most once per backoff")
+}
+
 func TestSeriesInfoForNonSourceSeries(t *testing.T) {
 	e := newEnv(t, 0, func(o *controllers.Options) { o.SeriesInfo = true })
 	ctx := context.Background()
@@ -545,4 +626,43 @@ func TestSeriesInfoForNonSourceSeries(t *testing.T) {
 		}
 	}
 	require.Equal(t, 1, n, "series page fetch count")
+}
+
+// TestSeriesInfoRefetchesUnlistedWorks: a mirrored work its series page stops listing (here,
+// moved to another series without a revision, so no poll would fetch it again) is fetched again,
+// and its own page settles its series.
+func TestSeriesInfoRefetchesUnlistedWorks(t *testing.T) {
+	const ttl = 24 * time.Hour
+	e := newEnv(t, 0, func(o *controllers.Options) { o.SeriesInfo, o.SeriesInfoTTL = true, ttl })
+	ctx := context.Background()
+	work := fixtureBody(t, "work_chaptered.html") // work 1001, part 2 of series 3001
+	page := fixtureBody(t, "series.html")         // lists works 999 and 1001
+	e.srv.Handle("/works/1001", fakeao3.Reply{Body: work})
+	e.srv.Handle("/series/3001", fakeao3.Reply{Body: page})
+	e.queueWork(1001)
+	e.drain(5)
+	e.clk.Advance(infoInterval + time.Minute)
+	e.drain(5)
+	n, err := e.db.CountSeriesWorks(ctx, 3001)
+	require.NoError(t, err)
+	require.Equal(t, 1, n, "work 1001 is in series 3001")
+	require.Equal(t, 1, e.workRequests()["/works/1001?view_full_work=true"], "a listed work is not fetched again")
+
+	// On AO3 the work moves to series 3002: series 3001 lists 999 and 1002 instead.
+	e.srv.Handle("/series/3001", fakeao3.Reply{Body: strings.ReplaceAll(page, "1001", "1002")})
+	e.srv.Handle("/works/1001", fakeao3.Reply{Body: strings.ReplaceAll(work, "/series/3001", "/series/3002")})
+	e.clk.Advance(ttl + time.Minute)
+	e.drain(10)
+	require.Equal(t, 2, e.workRequests()["/works/1001?view_full_work=true"], "the unlisted work is fetched again")
+	n, err = e.db.CountSeriesWorks(ctx, 3001)
+	require.NoError(t, err)
+	require.Equal(t, 0, n, "its own page moved it out of series 3001")
+	n, err = e.db.CountSeriesWorks(ctx, 3002)
+	require.NoError(t, err)
+	require.Equal(t, 1, n, "and into series 3002")
+
+	// Settled: the next series fetch queues nothing more.
+	e.clk.Advance(ttl + time.Minute)
+	e.drain(10)
+	require.Equal(t, 2, e.workRequests()["/works/1001?view_full_work=true"])
 }

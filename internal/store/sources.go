@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/rmb938/personal-aO3-mirror/internal/model"
@@ -316,6 +317,26 @@ func (s *ReadTx) OkSourceMembers(ctx context.Context, sourceID int64) (int, erro
 func (s *Tx) DropMissedSourceWorks(ctx context.Context, workID int64) (int64, error) {
 	res, err := s.meta.ExecContext(ctx, `DELETE FROM source_works WHERE work_id = ? AND missed_rescans >= ?`,
 		workID, MissedRescansToDrop)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+// DropLeftSeriesSourceWorks removes a work from every series source whose series is not in
+// series (the series its own page names). Call it only after a fetch stored the work's page:
+// that page is the authority for its series, so a series source loses the work at once, not
+// after MissedRescansToDrop rescans. It returns how many were dropped.
+func (s *Tx) DropLeftSeriesSourceWorks(ctx context.Context, workID int64, series []int64) (int64, error) {
+	q := `DELETE FROM source_works WHERE work_id = ? AND source_id IN (SELECT id FROM sources WHERE kind = 'series'`
+	args := []any{workID}
+	if len(series) > 0 {
+		q += ` AND target NOT IN (` + placeholders(len(series)) + `)` // only "?,?,..." is concatenated
+		for _, id := range series {
+			args = append(args, strconv.FormatInt(id, 10))
+		}
+	}
+	res, err := s.meta.ExecContext(ctx, q+`)`, args...)
 	if err != nil {
 		return 0, err
 	}

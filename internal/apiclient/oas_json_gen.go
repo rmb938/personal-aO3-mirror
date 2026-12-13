@@ -8341,6 +8341,10 @@ func (s *PollDetail) encodeFields(e *jx.Encoder) {
 		s.RequeuedUnfetched.Encode(e)
 	}
 	{
+		e.FieldStart("unlisted_refetched")
+		s.UnlistedRefetched.Encode(e)
+	}
+	{
 		e.FieldStart("continue")
 		s.Continue.Encode(e)
 	}
@@ -8354,16 +8358,17 @@ func (s *PollDetail) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfPollDetail = [9]string{
+var jsonFieldsNameOfPollDetail = [10]string{
 	0: "page",
 	1: "blurbs",
 	2: "new",
 	3: "changed",
 	4: "work_jobs",
 	5: "requeued_unfetched",
-	6: "continue",
-	7: "total",
-	8: "req_id",
+	6: "unlisted_refetched",
+	7: "continue",
+	8: "total",
+	9: "req_id",
 }
 
 // Decode decodes PollDetail from json.
@@ -8435,8 +8440,18 @@ func (s *PollDetail) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"requeued_unfetched\"")
 			}
-		case "continue":
+		case "unlisted_refetched":
 			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				if err := s.UnlistedRefetched.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"unlisted_refetched\"")
+			}
+		case "continue":
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				if err := s.Continue.Decode(d); err != nil {
 					return err
@@ -8446,7 +8461,7 @@ func (s *PollDetail) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"continue\"")
 			}
 		case "total":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.Total.Decode(d); err != nil {
 					return err
@@ -8456,7 +8471,7 @@ func (s *PollDetail) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"total\"")
 			}
 		case "req_id":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				if err := s.ReqID.Decode(d); err != nil {
 					return err
@@ -8476,7 +8491,7 @@ func (s *PollDetail) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000001,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -10085,15 +10100,20 @@ func (s *SeriesInfoDetail) encodeFields(e *jx.Encoder) {
 		e.FieldStart("members_seen")
 		s.MembersSeen.Encode(e)
 	}
+	{
+		e.FieldStart("unlisted_refetched")
+		s.UnlistedRefetched.Encode(e)
+	}
 }
 
-var jsonFieldsNameOfSeriesInfoDetail = [6]string{
+var jsonFieldsNameOfSeriesInfoDetail = [7]string{
 	0: "series_id",
 	1: "class",
 	2: "req_id",
 	3: "works_count",
 	4: "known_works_refreshed",
 	5: "members_seen",
+	6: "unlisted_refetched",
 }
 
 // Decode decodes SeriesInfoDetail from json.
@@ -10165,6 +10185,16 @@ func (s *SeriesInfoDetail) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"members_seen\"")
 			}
+		case "unlisted_refetched":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				if err := s.UnlistedRefetched.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"unlisted_refetched\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -10175,7 +10205,7 @@ func (s *SeriesInfoDetail) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00111111,
+		0b01111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

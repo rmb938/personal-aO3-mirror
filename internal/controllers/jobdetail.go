@@ -33,12 +33,15 @@ type JobOutcome struct {
 
 // PollDetail is one update poll page (jobs.KindPoll).
 type PollDetail struct {
-	Page              *int    `json:"page,omitzero"`
-	Blurbs            *int    `json:"blurbs,omitzero"`
-	New               *int    `json:"new,omitzero"`
-	Changed           *int    `json:"changed,omitzero"`
-	WorkJobs          *int    `json:"work_jobs,omitzero"`
-	RequeuedUnfetched *int    `json:"requeued_unfetched,omitzero"`
+	Page              *int `json:"page,omitzero"`
+	Blurbs            *int `json:"blurbs,omitzero"`
+	New               *int `json:"new,omitzero"`
+	Changed           *int `json:"changed,omitzero"`
+	WorkJobs          *int `json:"work_jobs,omitzero"`
+	RequeuedUnfetched *int `json:"requeued_unfetched,omitzero"`
+	// UnlistedRefetched (a series source's page 1) counts the mirrored works its listing no
+	// longer showed, queued for a fetch that settles their series.
+	UnlistedRefetched *int    `json:"unlisted_refetched,omitzero"`
 	Continue          *bool   `json:"continue,omitzero"`
 	Total             *int    `json:"total,omitzero"`
 	ReqID             *string `json:"req_id,omitzero"`
@@ -108,6 +111,9 @@ type SeriesInfoDetail struct {
 	WorksCount          *int    `json:"works_count,omitzero"`
 	KnownWorksRefreshed *int    `json:"known_works_refreshed,omitzero"`
 	MembersSeen         *int    `json:"members_seen,omitzero"`
+	// UnlistedRefetched counts the mirrored works the series page no longer listed, queued for
+	// a fetch that settles their series.
+	UnlistedRefetched *int `json:"unlisted_refetched,omitzero"`
 }
 
 // SourceAddDetail is one queued source add (jobs.KindSourceAdd). The source add result is read
