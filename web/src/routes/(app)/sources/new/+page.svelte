@@ -4,7 +4,7 @@
 	AO3" links). A single work is added at once and opens its page (or, before it is mirrored, its
 	source's); a listing is queued for the daemon and opens /source-adds/[job_id]; a source that
 	already exists is linked. The UI's one write to the scraper (docs/part4-ui.md, "Source
-	management").
+	management"). Below it, the "Open an AO3 link" box (stage 16d) opens what is already mirrored.
 -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
@@ -25,6 +25,7 @@
 		orders
 	} from '#lib/ops/add.ts';
 	import { orderText } from '#lib/ops/format.ts';
+	import OpenLink from '#lib/ops/OpenLink.svelte';
 
 	const uid = $props.id();
 	const prefill = $derived(page.url.searchParams.get('url') ?? '');
@@ -221,6 +222,9 @@
 	{#if error !== ''}
 		<p class="error" role="alert">{error}</p>
 	{/if}
+
+	<h2>Already mirrored?</h2>
+	<OpenLink />
 </div>
 
 <style>

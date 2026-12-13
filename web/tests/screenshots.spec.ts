@@ -164,11 +164,11 @@ test('login and account pages', async ({ page, server }) => {
 	// Adding a source: the form refusing a link with More options open, an add waiting for the
 	// daemon, and a done one whose source waits for confirmation.
 	await page.goto('/sources/new');
-	await page.getByLabel('AO3 link').fill('https://example.com/fixture');
+	await page.getByLabel('AO3 link', { exact: true }).fill('https://example.com/fixture');
 	await page.getByText('More options').click();
 	await page.getByLabel('Check for updates every').fill('5m');
 	await page.getByRole('button', { name: 'Mirror it' }).click();
-	await expect(page.getByLabel('AO3 link')).toBeFocused();
+	await expect(page.getByLabel('AO3 link', { exact: true })).toBeFocused();
 	await shoot(page, 'source-new');
 	await page.goto(`/source-adds/${String(server.source_adds.queued)}`);
 	await expect(page.getByText("Waiting for the mirror's daemon")).toBeVisible();
@@ -176,7 +176,12 @@ test('login and account pages', async ({ page, server }) => {
 	await page.goto(`/source-adds/${String(server.source_adds.confirm)}`);
 	await expect(page.getByRole('status')).toBeVisible();
 	await shoot(page, 'source-add-confirm');
+	// The home page's "Open an AO3 link" box, offering to mirror a work it doesn't have.
 	await page.goto('/');
+	await page.getByLabel('Open an AO3 link').fill('https://archiveofourown.org/works/1');
+	await page.getByRole('button', { name: 'Open', exact: true }).click();
+	await expect(page.getByText('Not in the mirror yet.')).toBeVisible();
+	await shoot(page, 'open-link');
 
 	// A work's first chapter, with the partial-series banner and the chapter's images.
 	await page.getByRole('link', { name: 'Fixture Work Chaptered' }).click();

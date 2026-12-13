@@ -44,6 +44,7 @@ type AccountKey =
 	| 'sources'
 	| 'jobs'
 	| 'add_sources'
+	| 'open_links'
 	| 'screenshots'
 	| 'reset_both'
 	| 'reset_password'
