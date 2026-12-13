@@ -45,11 +45,19 @@ func TestTagView(t *testing.T) {
 		SubTags:    []dto.TagGroup{{Type: "Character", Total: 1, Tags: []dto.TagRef{ref(15, "Character")}}},
 		Synonyms:   []dto.TagGroup{{Type: "Character", Total: 1, Tags: []dto.TagRef{ref(16, "Character")}}},
 		WorksCount: 42, InfoFetchedAt: fetched.UTC(),
+		MirrorSourceURL: tagSourceURL(v.Tag.TagRef),
 	}, got)
 	assert.Equal(t, time.UTC, got.InfoFetchedAt.Location())
 
-	bare := TagView(controllers.TagView{Tag: store.TagInfo{TagRef: store.TagRef{ID: 5, Type: model.TagUnknown}}})
-	assert.Equal(t, dto.Tag{ID: 5, Type: "Unknown"}, bare, "canonical unknown (null), no merger, no relations, never fetched")
+	bareRef := store.TagRef{ID: 5, Name: "Fixture Bare", Type: model.TagUnknown}
+	bare := TagView(controllers.TagView{Tag: store.TagInfo{TagRef: bareRef}})
+	assert.Equal(t, dto.Tag{ID: 5, Name: "Fixture Bare", Type: "Unknown", MirrorSourceURL: tagSourceURL(bareRef)}, bare,
+		"canonical unknown (null), no merger, no relations, never fetched")
+}
+
+func TestTagSourceURL(t *testing.T) {
+	assert.Equal(t, "https://archiveofourown.org/tags/Fixture%20A*s*B/works",
+		tagSourceURL(store.TagRef{Name: "Fixture A/B"}), "AO3's tag name escaping")
 }
 
 func TestCanonical(t *testing.T) {

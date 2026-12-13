@@ -1077,8 +1077,12 @@ Same workflow as Part 4: one PR per stage, `/clear` between, the session stops f
     total raised), the retry, tag info and (mocked) done work job pages and a 404; screenshots
     show the list filtered to a source and the retry's page.
 - [ ] **16. Mirror and open links.**
-  - [ ] **16a. `mirror_source_url` on tags (Go).** `dto.Tag` gains it (`ao3url.BasePath` of the
+  - [x] **16a. `mirror_source_url` on tags (Go).** `dto.Tag` gains it (`ao3url.BasePath` of the
     tag source), hashed like the others; OpenAPI, `make generate`.
+    As built: `GET /tags/{id}` and `/tags/by-name/{name}` carry it, always set, as series,
+    creators and collections do (`convert.tagSourceURL`, the tag's own name with AO3's
+    escaping; a synonym gets its own URL, not its merger's). Tag listings (`QUERY /tags`) don't.
+    The integration test checks it is hashed, and revealed parses back to the tag source.
   - [ ] **16b. Add a source.** `/sources/new` and `/source-adds/[job_id]` ("Mirror flow"
     above), and the "Mirror this on AO3" buttons.
   - [ ] **16c. Resolve an AO3 link (Go).** `QUERY /api/v1/ao3-links` (name settled in the

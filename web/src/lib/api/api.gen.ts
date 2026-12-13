@@ -966,6 +966,12 @@ export interface Tag {
      */
   works_count: number;
   info_fetched_at?: Timestamp;
+  /**
+     * The AO3 tag works URL to pass to `POST /api/v1/sources` to mirror the tag (hashed
+     * unless revealed). Always set: adding a tag that already is a source fails with
+     * `already-exists`.
+     */
+  mirror_source_url: string;
 }
 
 /**
