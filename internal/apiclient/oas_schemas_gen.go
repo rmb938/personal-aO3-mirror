@@ -5438,6 +5438,9 @@ type PollDetail struct {
 	WorkJobs NilInt `json:"work_jobs"`
 	// Member works queued again because an earlier fetch failed or never ran.
 	RequeuedUnfetched NilInt `json:"requeued_unfetched"`
+	// A series source's page 1: mirrored works its listing no longer showed, queued for a fetch that
+	// settles their series.
+	UnlistedRefetched NilInt `json:"unlisted_refetched"`
 	// The poll goes on to the next page.
 	Continue NilBool `json:"continue"`
 	// The listing's work count (-1 when it shows none).
@@ -5474,6 +5477,11 @@ func (s *PollDetail) GetWorkJobs() NilInt {
 // GetRequeuedUnfetched returns the value of RequeuedUnfetched.
 func (s *PollDetail) GetRequeuedUnfetched() NilInt {
 	return s.RequeuedUnfetched
+}
+
+// GetUnlistedRefetched returns the value of UnlistedRefetched.
+func (s *PollDetail) GetUnlistedRefetched() NilInt {
+	return s.UnlistedRefetched
 }
 
 // GetContinue returns the value of Continue.
@@ -5519,6 +5527,11 @@ func (s *PollDetail) SetWorkJobs(val NilInt) {
 // SetRequeuedUnfetched sets the value of RequeuedUnfetched.
 func (s *PollDetail) SetRequeuedUnfetched(val NilInt) {
 	s.RequeuedUnfetched = val
+}
+
+// SetUnlistedRefetched sets the value of UnlistedRefetched.
+func (s *PollDetail) SetUnlistedRefetched(val NilInt) {
+	s.UnlistedRefetched = val
 }
 
 // SetContinue sets the value of Continue.
@@ -6399,6 +6412,8 @@ type SeriesInfoDetail struct {
 	// Mirrored works updated from the series page.
 	KnownWorksRefreshed NilInt `json:"known_works_refreshed"`
 	MembersSeen         NilInt `json:"members_seen"`
+	// Mirrored works the series page no longer listed, queued for a fetch that settles their series.
+	UnlistedRefetched NilInt `json:"unlisted_refetched"`
 }
 
 // GetSeriesID returns the value of SeriesID.
@@ -6431,6 +6446,11 @@ func (s *SeriesInfoDetail) GetMembersSeen() NilInt {
 	return s.MembersSeen
 }
 
+// GetUnlistedRefetched returns the value of UnlistedRefetched.
+func (s *SeriesInfoDetail) GetUnlistedRefetched() NilInt {
+	return s.UnlistedRefetched
+}
+
 // SetSeriesID sets the value of SeriesID.
 func (s *SeriesInfoDetail) SetSeriesID(val NilInt) {
 	s.SeriesID = val
@@ -6459,6 +6479,11 @@ func (s *SeriesInfoDetail) SetKnownWorksRefreshed(val NilInt) {
 // SetMembersSeen sets the value of MembersSeen.
 func (s *SeriesInfoDetail) SetMembersSeen(val NilInt) {
 	s.MembersSeen = val
+}
+
+// SetUnlistedRefetched sets the value of UnlistedRefetched.
+func (s *SeriesInfoDetail) SetUnlistedRefetched(val NilInt) {
+	s.UnlistedRefetched = val
 }
 
 // Ref: #/components/schemas/Session

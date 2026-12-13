@@ -676,6 +676,11 @@ export interface PollDetail {
      */
   requeued_unfetched: number | null;
   /**
+     * A series source's page 1: mirrored works its listing no longer showed, queued for a fetch that settles their series.
+     * @nullable
+     */
+  unlisted_refetched: number | null;
+  /**
      * The poll goes on to the next page.
      * @nullable
      */
@@ -881,6 +886,11 @@ export interface SeriesInfoDetail {
   known_works_refreshed: number | null;
   /** @nullable */
   members_seen: number | null;
+  /**
+     * Mirrored works the series page no longer listed, queued for a fetch that settles their series.
+     * @nullable
+     */
+  unlisted_refetched: number | null;
 }
 
 export interface SourceAddDetail {

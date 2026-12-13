@@ -200,6 +200,23 @@ func (c *Controllers) PollSourcePage(ctx context.Context, sourceID int64, page i
 		}
 		l := p.listing
 		pg := l.Pagination
+		// A one-page series' page 1 is its whole listing: mirrored works it no longer shows are
+		// fetched again, which settles their series (and drops them from this source if they
+		// left it) without waiting for full rescans. Longer series wait for the rescan; so does
+		// a page with blurbs we couldn't read, which might be the works it seems to leave out.
+		unlisted := 0
+		if src.Kind == ao3url.KindSeries && page == 1 && pg.Last <= 1 && l.Skipped == 0 {
+			seriesID, err := strconv.ParseInt(src.Target, 10, 64)
+			if err != nil {
+				return PermanentError{Code: CodeBadSource, Detail: "series id"}
+			}
+			if unlisted, err = refetchUnlistedSeriesWorks(ctx, tx, seriesID, fresh.ID, blurbs.ids); err != nil {
+				return err
+			}
+			if unlisted > 0 {
+				log.Info("series no longer lists mirrored works; queued their fetches", "source_id", fresh.ID, "works", unlisted)
+			}
+		}
 		more := pg.Current < pg.Last && page < c.options.MaxPollPages
 		// What is new *to this source*: new or changed works, and works another source (or a
 		// single fetch) already mirrored but this source had not seen. Otherwise a source that
@@ -233,6 +250,9 @@ func (c *Controllers) PollSourcePage(ctx context.Context, sourceID int64, page i
 		detail = &PollDetail{Page: new(page), Blurbs: new(len(l.Blurbs)), New: new(blurbs.newWorks),
 			Changed: new(blurbs.changed), WorkJobs: new(enqueued), RequeuedUnfetched: new(requeued), Continue: new(more),
 			Total: new(l.Total), ReqID: new(reqID)}
+		if src.Kind == ao3url.KindSeries && page == 1 {
+			detail.UnlistedRefetched = new(unlisted)
+		}
 		return nil
 	})
 	return detail, err

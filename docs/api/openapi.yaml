@@ -2308,6 +2308,7 @@ components:
           changed,
           work_jobs,
           requeued_unfetched,
+          unlisted_refetched,
           continue,
           total,
           req_id,
@@ -2329,6 +2330,11 @@ components:
           {
             type: [integer, "null"],
             description: "Member works queued again because an earlier fetch failed or never ran.",
+          }
+        unlisted_refetched:
+          {
+            type: [integer, "null"],
+            description: "A series source's page 1: mirrored works its listing no longer showed, queued for a fetch that settles their series.",
           }
         continue:
           {
@@ -2726,6 +2732,7 @@ components:
           works_count,
           known_works_refreshed,
           members_seen,
+          unlisted_refetched,
         ]
       additionalProperties: false
       properties:
@@ -2751,6 +2758,11 @@ components:
             description: "Mirrored works updated from the series page.",
           }
         members_seen: { type: [integer, "null"] }
+        unlisted_refetched:
+          {
+            type: [integer, "null"],
+            description: "Mirrored works the series page no longer listed, queued for a fetch that settles their series.",
+          }
     SourceAddDetail:
       type: object
       required: [source_id, state, blurbs, estimate]

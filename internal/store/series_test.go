@@ -72,6 +72,35 @@ func TestPartialSeries(t *testing.T) {
 	require.Empty(t, ps, "source series listed as partial")
 }
 
+func TestUnlistedSeriesWorks(t *testing.T) {
+	s, _, _ := openTest(t)
+	ctx := context.Background()
+	// Fetched works 1-5 in series 77, 6 a blurb only; 4 is gone from AO3, 5's last fetch failed.
+	for id := int64(1); id <= 6; id++ {
+		w := fixtureWork(id)
+		w.Series = []model.SeriesPart{{ID: 77, Position: int(id)}}
+		origin := model.FromPage
+		if id == 6 {
+			origin = model.FromBlurb
+		}
+		_, err := s.UpsertWork(ctx, w, origin, 1)
+		require.NoError(t, err)
+	}
+	require.NoError(t, s.SetSeriesMembers(ctx, 77, []SeriesMember{{WorkID: 6, Position: 6}}))
+	require.NoError(t, s.SetWorkStatus(ctx, 4, model.StatusDeleted))
+	require.NoError(t, s.MarkWorkFetchFailed(ctx, 5))
+
+	got, err := s.UnlistedSeriesWorks(ctx, 77, []int64{1, 6, 999})
+	require.NoError(t, err)
+	require.Equal(t, []int64{2, 3}, got, "fetched, ok, not failed and not listed")
+	got, err = s.UnlistedSeriesWorks(ctx, 77, nil)
+	require.NoError(t, err)
+	require.Equal(t, []int64{1, 2, 3}, got, "an empty listing leaves out every such member")
+	got, err = s.UnlistedSeriesWorks(ctx, 78, nil)
+	require.NoError(t, err)
+	require.Empty(t, got)
+}
+
 func TestSeriesWorksAndCreators(t *testing.T) {
 	s, _, _ := openTest(t)
 	ctx := context.Background()

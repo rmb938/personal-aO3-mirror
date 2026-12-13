@@ -198,6 +198,24 @@ func (s *Tx) SetSeriesMembers(ctx context.Context, seriesID int64, members []Ser
 	return nil
 }
 
+// UnlistedSeriesWorks returns the series' fetched member works that are not in listed (the
+// work ids its page shows), by id: works that may have moved to another series, been removed
+// from it, or gone from AO3. A fetched work's own page is the authority for its series
+// (SetSeriesMembers keeps it), so the caller fetches each again to settle it. Works already
+// marked gone (status not ok), and works whose last fetch failed (a new fetch would fail the
+// same way), are left out.
+func (s *ReadTx) UnlistedSeriesWorks(ctx context.Context, seriesID int64, listed []int64) ([]int64, error) {
+	q := `SELECT sw.work_id ` + seriesWorkRows + ` AND w.last_fetched > 0 AND w.status = 'ok' AND w.fetch_failed_at = 0`
+	args := []any{seriesID}
+	if len(listed) > 0 {
+		q += ` AND sw.work_id NOT IN (` + placeholders(len(listed)) + `)` // only "?,?,..." is concatenated
+		for _, id := range listed {
+			args = append(args, id)
+		}
+	}
+	return queryInt64s(ctx, s.meta, q+` ORDER BY sw.work_id`, args...)
+}
+
 // PartialSeries is a series that is not a source and has fewer mirrored works than AO3 lists.
 type PartialSeries struct {
 	ID               int64

@@ -68,7 +68,8 @@ func jobOutcome(o controllers.JobOutcome) dto.JobOutcome {
 func pollDetail(d controllers.PollDetail) dto.PollDetail {
 	return dto.PollDetail{
 		Page: d.Page, Blurbs: d.Blurbs, New: d.New, Changed: d.Changed, WorkJobs: d.WorkJobs,
-		RequeuedUnfetched: d.RequeuedUnfetched, Continue: d.Continue, Total: d.Total, ReqID: d.ReqID,
+		RequeuedUnfetched: d.RequeuedUnfetched, UnlistedRefetched: d.UnlistedRefetched, Continue: d.Continue,
+		Total: d.Total, ReqID: d.ReqID,
 	}
 }
 
@@ -102,7 +103,7 @@ func tagInfoDetail(d controllers.TagInfoDetail) dto.TagInfoDetail {
 func seriesInfoDetail(d controllers.SeriesInfoDetail) dto.SeriesInfoDetail {
 	return dto.SeriesInfoDetail{
 		SeriesID: d.SeriesID, Class: enumPtr[dto.RequestClass](d.Class), ReqID: d.ReqID, WorksCount: d.WorksCount,
-		KnownWorksRefreshed: d.KnownWorksRefreshed, MembersSeen: d.MembersSeen,
+		KnownWorksRefreshed: d.KnownWorksRefreshed, MembersSeen: d.MembersSeen, UnlistedRefetched: d.UnlistedRefetched,
 	}
 }
 

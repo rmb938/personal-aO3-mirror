@@ -151,7 +151,19 @@ func (c *Controllers) fetchWork(ctx context.Context, id, sourceID int64) (*WorkD
 			}
 		}
 		// The work is on AO3: sources whose recent rescans all missed it have lost it.
-		leftSources, err = tx.DropMissedSourceWorks(ctx, id)
+		if leftSources, err = tx.DropMissedSourceWorks(ctx, id); err != nil {
+			return err
+		}
+		// Its page names its series: series sources of any other series have lost it now. After
+		// the link above, so a fetch a series source queued doesn't keep a work that left it.
+		series := make([]int64, 0, len(w.Series))
+		for _, p := range w.Series {
+			if p.ID > 0 {
+				series = append(series, p.ID)
+			}
+		}
+		leftSeries, err := tx.DropLeftSeriesSourceWorks(ctx, id, series)
+		leftSources += leftSeries
 		return err
 	}); errors.Is(err, errChaptersShrank) {
 		// Rolled back: handled like any parse failure (page kept for reparse, no retry).
@@ -161,7 +173,7 @@ func (c *Controllers) fetchWork(ctx context.Context, id, sourceID int64) (*WorkD
 	}
 	if leftSources > 0 {
 		detail.LeftSources = new(leftSources)
-		log.Info("work left sources that stopped listing it", "work_id", id, "dropped_members", leftSources)
+		log.Info("work left sources that stopped listing it or series it left", "work_id", id, "dropped_members", leftSources)
 	}
 	if c.options.QueueImages {
 		detail.ImagesQueued = new(sw.images)

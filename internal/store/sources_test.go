@@ -111,6 +111,39 @@ func TestSourcesLifecycle(t *testing.T) {
 	require.Equal(t, 0, members, "memberships removed")
 }
 
+func TestDropLeftSeriesSourceWorks(t *testing.T) {
+	s, _, _ := openTest(t)
+	ctx := context.Background()
+	_, err := s.UpsertWork(ctx, fixtureWork(1), model.FromPage, 1)
+	require.NoError(t, err)
+	// Series sources of series 77 and 78, and a tag source: the work is in all three.
+	ser77 := addSource(t, s, "77", model.SourceActive, 0)
+	ser78 := addSource(t, s, "78", model.SourceActive, 0)
+	tag := addSource(t, s, "Fixture Tag", model.SourceActive, 0)
+	_, err = s.meta.Exec(`UPDATE sources SET kind = 'series' WHERE id IN (?, ?)`, ser77, ser78)
+	require.NoError(t, err)
+	for _, id := range []int64{ser77, ser78, tag} {
+		require.NoError(t, s.AddSourceWork(ctx, id, 1))
+	}
+	members := func(id int64) int {
+		seen, _, err := s.SourceWorkCounts(ctx, id)
+		require.NoError(t, err)
+		return seen
+	}
+
+	n, err := s.DropLeftSeriesSourceWorks(ctx, 1, []int64{77})
+	require.NoError(t, err)
+	require.EqualValues(t, 1, n)
+	require.Equal(t, []int{1, 0, 1}, []int{members(ser77), members(ser78), members(tag)},
+		"only the series source of a series its page no longer names loses it")
+
+	n, err = s.DropLeftSeriesSourceWorks(ctx, 1, nil)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, n)
+	require.Equal(t, []int{0, 0, 1}, []int{members(ser77), members(ser78), members(tag)},
+		"a page naming no series leaves every series source; other kinds are untouched")
+}
+
 func TestListSourcesPaged(t *testing.T) {
 	s, _, _ := openTest(t)
 	ctx := context.Background()

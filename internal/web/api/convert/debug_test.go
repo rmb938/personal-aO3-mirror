@@ -88,9 +88,9 @@ func TestJobOutcome(t *testing.T) {
 
 func TestPollDetail(t *testing.T) {
 	assert.Equal(t, dto.PollDetail{Page: new(1), Blurbs: new(20), New: new(0), Changed: new(2), WorkJobs: new(3),
-		RequeuedUnfetched: new(4), Continue: new(false), Total: new(-1), ReqID: new("r")},
+		RequeuedUnfetched: new(4), UnlistedRefetched: new(5), Continue: new(false), Total: new(-1), ReqID: new("r")},
 		pollDetail(controllers.PollDetail{Page: new(1), Blurbs: new(20), New: new(0), Changed: new(2), WorkJobs: new(3),
-			RequeuedUnfetched: new(4), Continue: new(false), Total: new(-1), ReqID: new("r")}))
+			RequeuedUnfetched: new(4), UnlistedRefetched: new(5), Continue: new(false), Total: new(-1), ReqID: new("r")}))
 	assert.Equal(t, dto.PollDetail{}, pollDetail(controllers.PollDetail{}))
 }
 
@@ -127,9 +127,9 @@ func TestTagInfoDetail(t *testing.T) {
 
 func TestSeriesInfoDetail(t *testing.T) {
 	assert.Equal(t, dto.SeriesInfoDetail{SeriesID: new(int64(4)), Class: new(dto.RequestClass("ok")), ReqID: new("r"),
-		WorksCount: new(5), KnownWorksRefreshed: new(1), MembersSeen: new(5)},
+		WorksCount: new(5), KnownWorksRefreshed: new(1), MembersSeen: new(5), UnlistedRefetched: new(2)},
 		seriesInfoDetail(controllers.SeriesInfoDetail{SeriesID: new(int64(4)), Class: new("ok"), ReqID: new("r"),
-			WorksCount: new(5), KnownWorksRefreshed: new(1), MembersSeen: new(5)}))
+			WorksCount: new(5), KnownWorksRefreshed: new(1), MembersSeen: new(5), UnlistedRefetched: new(2)}))
 	assert.Equal(t, dto.SeriesInfoDetail{}, seriesInfoDetail(controllers.SeriesInfoDetail{}))
 }
 

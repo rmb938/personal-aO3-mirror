@@ -67,6 +67,9 @@ type PollDetail struct {
 	// because an earlier fetch failed or never ran.
 	WorkJobs          *int `json:"work_jobs"`
 	RequeuedUnfetched *int `json:"requeued_unfetched"`
+	// UnlistedRefetched (a series source's page 1) counts the mirrored works its listing no
+	// longer showed, queued for a fetch that settles their series.
+	UnlistedRefetched *int `json:"unlisted_refetched"`
 	// Continue: the poll goes on to the next page.
 	Continue *bool `json:"continue"`
 	// Total is the listing's work count (-1 when it shows none).
@@ -157,6 +160,9 @@ type SeriesInfoDetail struct {
 	// KnownWorksRefreshed counts the mirrored works updated from the series page.
 	KnownWorksRefreshed *int `json:"known_works_refreshed"`
 	MembersSeen         *int `json:"members_seen"`
+	// UnlistedRefetched counts the mirrored works the series page no longer listed, queued for
+	// a fetch that settles their series.
+	UnlistedRefetched *int `json:"unlisted_refetched"`
 }
 
 // SourceAddDetail is one queued source add run.
