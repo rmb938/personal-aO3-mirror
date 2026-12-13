@@ -198,15 +198,22 @@ func (s *Tx) SetSeriesMembers(ctx context.Context, seriesID int64, members []Ser
 	return nil
 }
 
+// UnlistedRefetchBackoff is how long a work fetched once is left alone by UnlistedSeriesWorks.
+// If AO3's series page leaves out a work whose own page still names the series (a stale
+// cached series page), the fetch settles nothing and the work stays unlisted: without it,
+// every poll would spend a request on the same work.
+const UnlistedRefetchBackoff = 24 * time.Hour
+
 // UnlistedSeriesWorks returns the series' fetched member works that are not in listed (the
 // work ids its page shows), by id: works that may have moved to another series, been removed
 // from it, or gone from AO3. A fetched work's own page is the authority for its series
-// (SetSeriesMembers keeps it), so the caller fetches each again to settle it. Works already
-// marked gone (status not ok), and works whose last fetch failed (a new fetch would fail the
-// same way), are left out.
-func (s *ReadTx) UnlistedSeriesWorks(ctx context.Context, seriesID int64, listed []int64) ([]int64, error) {
-	q := `SELECT sw.work_id ` + seriesWorkRows + ` AND w.last_fetched > 0 AND w.status = 'ok' AND w.fetch_failed_at = 0`
-	args := []any{seriesID}
+// (SetSeriesMembers keeps it), so the caller fetches each again to settle it. Left out: works
+// already marked gone (status not ok), works whose last fetch failed (a new fetch would fail
+// the same way), and works fetched since fetchedBefore (UnlistedRefetchBackoff).
+func (s *ReadTx) UnlistedSeriesWorks(ctx context.Context, seriesID int64, listed []int64, fetchedBefore time.Time) ([]int64, error) {
+	q := `SELECT sw.work_id ` + seriesWorkRows + ` AND w.last_fetched > 0 AND w.last_fetched < ?
+		AND w.status = 'ok' AND w.fetch_failed_at = 0`
+	args := []any{seriesID, fetchedBefore.Unix()}
 	if len(listed) > 0 {
 		q += ` AND sw.work_id NOT IN (` + placeholders(len(listed)) + `)` // only "?,?,..." is concatenated
 		for _, id := range listed {

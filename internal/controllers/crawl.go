@@ -210,7 +210,7 @@ func (c *Controllers) PollSourcePage(ctx context.Context, sourceID int64, page i
 			if err != nil {
 				return PermanentError{Code: CodeBadSource, Detail: "series id"}
 			}
-			if unlisted, err = refetchUnlistedSeriesWorks(ctx, tx, seriesID, fresh.ID, blurbs.ids); err != nil {
+			if unlisted, err = refetchUnlistedSeriesWorks(ctx, tx, seriesID, fresh.ID, blurbs.ids, c.options.Now()); err != nil {
 				return err
 			}
 			if unlisted > 0 {

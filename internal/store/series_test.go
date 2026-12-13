@@ -73,7 +73,7 @@ func TestPartialSeries(t *testing.T) {
 }
 
 func TestUnlistedSeriesWorks(t *testing.T) {
-	s, _, _ := openTest(t)
+	s, clk, _ := openTest(t)
 	ctx := context.Background()
 	// Fetched works 1-5 in series 77, 6 a blurb only; 4 is gone from AO3, 5's last fetch failed.
 	for id := int64(1); id <= 6; id++ {
@@ -90,13 +90,17 @@ func TestUnlistedSeriesWorks(t *testing.T) {
 	require.NoError(t, s.SetWorkStatus(ctx, 4, model.StatusDeleted))
 	require.NoError(t, s.MarkWorkFetchFailed(ctx, 5))
 
-	got, err := s.UnlistedSeriesWorks(ctx, 77, []int64{1, 6, 999})
+	later := clk.now().Add(time.Hour) // every fetch above is before it
+	got, err := s.UnlistedSeriesWorks(ctx, 77, []int64{1, 6, 999}, later)
 	require.NoError(t, err)
 	require.Equal(t, []int64{2, 3}, got, "fetched, ok, not failed and not listed")
-	got, err = s.UnlistedSeriesWorks(ctx, 77, nil)
+	got, err = s.UnlistedSeriesWorks(ctx, 77, nil, later)
 	require.NoError(t, err)
 	require.Equal(t, []int64{1, 2, 3}, got, "an empty listing leaves out every such member")
-	got, err = s.UnlistedSeriesWorks(ctx, 78, nil)
+	got, err = s.UnlistedSeriesWorks(ctx, 77, nil, clk.now())
+	require.NoError(t, err)
+	require.Empty(t, got, "works fetched since the cutoff are left alone")
+	got, err = s.UnlistedSeriesWorks(ctx, 78, nil, later)
 	require.NoError(t, err)
 	require.Empty(t, got)
 }

@@ -3,6 +3,7 @@ package controllers
 import (
 	"context"
 	"strconv"
+	"time"
 
 	"github.com/rmb938/personal-aO3-mirror/internal/httpx"
 	"github.com/rmb938/personal-aO3-mirror/internal/jobs"
@@ -74,7 +75,7 @@ func (c *Controllers) FetchSeriesInfo(ctx context.Context, id int64, final bool)
 			for i, m := range members {
 				listed[i] = m.WorkID
 			}
-			n, err := refetchUnlistedSeriesWorks(ctx, tx, id, 0, listed)
+			n, err := refetchUnlistedSeriesWorks(ctx, tx, id, 0, listed, c.options.Now())
 			if err != nil {
 				return err
 			}
@@ -112,8 +113,9 @@ func (c *Controllers) FetchSeriesInfo(ctx context.Context, id int64, final bool)
 // many fetches it queued (a work already queued counts once). A mirrored work the listing no
 // longer shows may have moved to another series, left this one or gone from AO3; its own page is
 // the authority for its series, and a move changes nothing polls look at, so the fetch settles it.
-func refetchUnlistedSeriesWorks(ctx context.Context, tx *store.Tx, seriesID, sourceID int64, listed []int64) (int, error) {
-	unlisted, err := tx.UnlistedSeriesWorks(ctx, seriesID, listed)
+// Works fetched within store.UnlistedRefetchBackoff of now are left alone.
+func refetchUnlistedSeriesWorks(ctx context.Context, tx *store.Tx, seriesID, sourceID int64, listed []int64, now time.Time) (int, error) {
+	unlisted, err := tx.UnlistedSeriesWorks(ctx, seriesID, listed, now.Add(-store.UnlistedRefetchBackoff))
 	if err != nil {
 		return 0, err
 	}

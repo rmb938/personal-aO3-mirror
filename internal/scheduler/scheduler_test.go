@@ -567,6 +567,40 @@ func TestSeriesSourcePollSettlesMovedWorks(t *testing.T) {
 	require.Equal(t, 2, e.workRequests()[fetch])
 }
 
+// TestSeriesSourcePollBacksOffDisagreement: when AO3's series page leaves out a work whose own
+// page still names the series (a stale cached series page), the fetch settles nothing, so the
+// work stays unlisted. It is fetched again at most once per store.UnlistedRefetchBackoff, not on
+// every poll (polls are 6h apart here).
+func TestSeriesSourcePollBacksOffDisagreement(t *testing.T) {
+	e := newEnv(t, 0, nil)
+	page := fixtureBody(t, "series.html") // lists works 999 and 1001
+	e.srv.Handle("/works/1001", fakeao3.Reply{Body: fixtureBody(t, "work_chaptered.html")})
+	e.srv.Handle("/series/3001", fakeao3.Reply{Body: page})
+	e.add("/series/3001")
+	e.drain(10)
+	const fetch = "/works/1001?view_full_work=true"
+	require.Equal(t, 1, e.workRequests()[fetch])
+
+	// The series page drops 1001; its own page still says part 2 of series 3001.
+	e.srv.Handle("/series/3001", fakeao3.Reply{Body: strings.ReplaceAll(page, "1001", "1002")})
+	poll := func() {
+		e.clk.Advance(7 * time.Hour)
+		e.drain(10)
+	}
+	for range 3 { // 21h since its fetch: within the backoff
+		poll()
+		require.Equal(t, 1, e.workRequests()[fetch], "fetched within the backoff")
+	}
+	poll() // 28h
+	require.Equal(t, 2, e.workRequests()[fetch], "checked again once the backoff passed")
+	for range 3 {
+		poll()
+		require.Equal(t, 2, e.workRequests()[fetch], "the same disagreement doesn't cost a request per poll")
+	}
+	poll()
+	require.Equal(t, 3, e.workRequests()[fetch], "at most once per backoff")
+}
+
 func TestSeriesInfoForNonSourceSeries(t *testing.T) {
 	e := newEnv(t, 0, func(o *controllers.Options) { o.SeriesInfo = true })
 	ctx := context.Background()
