@@ -8275,6 +8275,9 @@ type Tag struct {
 	// Stored works (any status) a filter on this tag matches, counting its synonyms and sub tags.
 	WorksCount    int          `json:"works_count"`
 	InfoFetchedAt OptTimestamp `json:"info_fetched_at"`
+	// The AO3 tag works URL to pass to `POST /api/v1/sources` to mirror the tag (hashed unless revealed).
+	// Always set: adding a tag that already is a source fails with `already-exists`.
+	MirrorSourceURL string `json:"mirror_source_url"`
 }
 
 // GetID returns the value of ID.
@@ -8337,6 +8340,11 @@ func (s *Tag) GetInfoFetchedAt() OptTimestamp {
 	return s.InfoFetchedAt
 }
 
+// GetMirrorSourceURL returns the value of MirrorSourceURL.
+func (s *Tag) GetMirrorSourceURL() string {
+	return s.MirrorSourceURL
+}
+
 // SetID sets the value of ID.
 func (s *Tag) SetID(val ID) {
 	s.ID = val
@@ -8395,6 +8403,11 @@ func (s *Tag) SetWorksCount(val int) {
 // SetInfoFetchedAt sets the value of InfoFetchedAt.
 func (s *Tag) SetInfoFetchedAt(val OptTimestamp) {
 	s.InfoFetchedAt = val
+}
+
+// SetMirrorSourceURL sets the value of MirrorSourceURL.
+func (s *Tag) SetMirrorSourceURL(val string) {
+	s.MirrorSourceURL = val
 }
 
 // Related tags of one type: the first 100 by name (case-insensitive) and how many there are. Groups

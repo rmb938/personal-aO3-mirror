@@ -24,7 +24,8 @@ const bare: Tag = {
 	sub_tags: [],
 	synonyms: [],
 	works_count: 4,
-	info_fetched_at: '2025-01-01T00:00:00Z'
+	info_fetched_at: '2025-01-01T00:00:00Z',
+	mirror_source_url: 'https://archiveofourown.org/tags/Fixture%20Fandom/works'
 };
 
 describe('tagRelations', () => {

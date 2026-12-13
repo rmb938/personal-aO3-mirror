@@ -14659,9 +14659,13 @@ func (s *Tag) encodeFields(e *jx.Encoder) {
 			s.InfoFetchedAt.Encode(e)
 		}
 	}
+	{
+		e.FieldStart("mirror_source_url")
+		e.Str(s.MirrorSourceURL)
+	}
 }
 
-var jsonFieldsNameOfTag = [12]string{
+var jsonFieldsNameOfTag = [13]string{
 	0:  "id",
 	1:  "name",
 	2:  "type",
@@ -14674,6 +14678,7 @@ var jsonFieldsNameOfTag = [12]string{
 	9:  "synonyms",
 	10: "works_count",
 	11: "info_fetched_at",
+	12: "mirror_source_url",
 }
 
 // Decode decodes Tag from json.
@@ -14849,6 +14854,18 @@ func (s *Tag) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"info_fetched_at\"")
 			}
+		case "mirror_source_url":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				v, err := d.Str()
+				s.MirrorSourceURL = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"mirror_source_url\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -14860,7 +14877,7 @@ func (s *Tag) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000111,
+		0b00010111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

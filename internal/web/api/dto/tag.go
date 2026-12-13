@@ -12,8 +12,8 @@ func (TagType) EnumValues() []string {
 }
 
 // Tag is one stored tag with what its AO3 tag page shows (GET /api/v1/tags/{id} and
-// /api/v1/tags/by-name/{name}). Every string but the enums and the date is fanwork content,
-// hashed unless revealed.
+// /api/v1/tags/by-name/{name}). Every string but the enums and the date is fanwork content
+// (MirrorSourceURL holds the name), hashed unless revealed.
 type Tag struct {
 	ID   int64   `json:"id"`
 	Name string  `json:"name"`
@@ -36,6 +36,9 @@ type Tag struct {
 	// InfoFetchedAt is the last tag page fetch, also one that yielded nothing (a 404 or a
 	// restricted page); omitted when never fetched.
 	InfoFetchedAt time.Time `json:"info_fetched_at,omitzero"`
+	// MirrorSourceURL is the AO3 tag works URL to pass to POST /api/v1/sources to mirror the
+	// tag. It is always set: adding a tag that already is a source fails with already-exists.
+	MirrorSourceURL string `json:"mirror_source_url"`
 }
 
 // TagRef is a reference to a stored tag.

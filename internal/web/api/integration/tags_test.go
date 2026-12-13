@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/rmb938/personal-aO3-mirror/internal/ao3url"
 	"github.com/rmb938/personal-aO3-mirror/internal/web/api/dto"
 	"github.com/rmb938/personal-aO3-mirror/internal/web/api/route"
 	"github.com/rmb938/personal-aO3-mirror/internal/web/api/runtime"
@@ -25,6 +26,7 @@ func TestGetTag(t *testing.T) {
 	assert.Equal(t, seedTag, tag.ID)
 	assert.Equal(t, dto.TagType("Fandom"), tag.Type)
 	assert.True(t, isHash(t, tag.Name), "tag name hashed")
+	assert.True(t, isHash(t, tag.MirrorSourceURL), "mirror URL hashed")
 	work := getJSON[dto.Work](t, h, "/api/v1/works/9")
 	assert.Equal(t, work.Tags[1].Name, tag.Name, "the hash matches the work's tag in one key epoch")
 	assert.Equal(t, new(true), tag.Canonical)
@@ -70,6 +72,9 @@ func TestGetTag(t *testing.T) {
 	tag = getJSON[dto.Tag](t, h, "/api/v1/tags/3"+revealQuery)
 	assert.Equal(t, sentinel+"fandom", tag.Name)
 	assert.Equal(t, sentinel+"synonym", tag.Synonyms[0].Tags[0].Name)
+	src, err := ao3url.Parse(tag.MirrorSourceURL)
+	require.NoError(t, err, "a source add accepts it")
+	assert.Equal(t, ao3url.Source{Kind: ao3url.KindTag, Target: sentinel + "fandom"}, src)
 }
 
 func TestGetTagByName(t *testing.T) {
