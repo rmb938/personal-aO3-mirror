@@ -11,6 +11,7 @@
 	import { describeFailure, unreachable } from '#lib/auth/messages.ts';
 	import { downloadSeriesEpub, type Progress } from '#lib/epub/download.ts';
 	import EpubButton from '#lib/epub/EpubButton.svelte';
+	import MirrorLink from '#lib/ops/MirrorLink.svelte';
 	import { type Part, seriesParts, seriesStats } from '#lib/series/parts.ts';
 	import { allSeriesWorks } from '#lib/series/works.ts';
 	import Byline from '#lib/work/Byline.svelte';
@@ -99,14 +100,15 @@
 			<p class="byline">by <Byline creators={series.creators} anonymous={false} /></p>
 		</header>
 
-		{#if series.works_mirrored > 0}
-			<p class="actions">
+		<p class="actions">
+			{#if series.works_mirrored > 0}
 				<EpubButton
 					label="Download series EPUB"
 					run={(progress: (p: Progress) => void) => downloadSeriesEpub(series.id, progress)}
 				/>
-			</p>
-		{/if}
+			{/if}
+			<MirrorLink url={series.mirror_source_url} />
+		</p>
 
 		<dl class="meta">
 			{#if series.begun_on !== undefined}
@@ -192,6 +194,9 @@
 
 	.actions {
 		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+		align-items: center;
 		justify-content: center;
 	}
 

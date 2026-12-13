@@ -6,7 +6,8 @@ import { signIn } from './signin';
 // The jobs pages (docs/part4-ui.md Part 4b stage 15b), over the seed's jobs
 // (internal/e2eseed/sources.go): five of the active source (one in each job state, a retry
 // waiting its turn among them), a queued backfill of the paused source, a cancelled poll of the
-// stopped one, a done poll of the done one and a done tag info job of no source. ui-server runs
+// stopped one, a done poll of the done one, a done tag info job of no source and five source
+// adds (one queued, two done, two failed; stage 16b), also of no source. ui-server runs
 // no scheduler, so all of it stays as seeded. Each test signs the `jobs` account in with its own
 // recovery code.
 
@@ -66,11 +67,11 @@ test('the status page opens the jobs: a queue count, all jobs and one job', asyn
 	await page.goBack();
 	await page.getByRole('link', { name: 'All failed jobs' }).click();
 	await expect(page).toHaveURL('/jobs?state=failed');
-	await expect(jobRows(page)).toHaveCount(1);
+	await expect(jobRows(page)).toHaveCount(3);
 	await page.goBack();
 	await page.getByRole('link', { name: 'All jobs', exact: true }).click();
 	await expect(page).toHaveURL('/jobs');
-	await expect(page.getByText('9 jobs.')).toBeVisible();
+	await expect(page.getByText('14 jobs.')).toBeVisible();
 	await expect(page.getByText('Newest first.')).toBeVisible();
 
 	// The failed job, from its ID.
@@ -97,7 +98,7 @@ test('the status page opens the jobs: a queue count, all jobs and one job', asyn
 test('filtering jobs by state, kind and source, Back, and Clear filters', async ({ page, server }) => {
 	const seen = await signedIn(page, server, 1);
 	await page.goto('/jobs');
-	await expect(page.getByText('9 jobs.')).toBeVisible();
+	await expect(page.getByText('14 jobs.')).toBeVisible();
 
 	await page.getByLabel('State').selectOption({ label: 'Done' });
 	await page.getByLabel('Kind').selectOption({ label: 'Poll' });
@@ -142,7 +143,7 @@ test('filtering jobs by state, kind and source, Back, and Clear filters', async 
 
 	await page.getByRole('link', { name: 'Clear filters' }).click();
 	await expect(page).toHaveURL('/jobs');
-	await expect(page.getByText('9 jobs.')).toBeVisible();
+	await expect(page.getByText('14 jobs.')).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Clear filters' })).toHaveCount(0);
 	expect(seen).toEqual([]);
 });

@@ -161,6 +161,21 @@ test('login and account pages', async ({ page, server }) => {
 		.click();
 	await expect(page.locator('dl.fields')).toContainText('Tag: Fixture Fandom');
 	await shoot(page, 'job');
+	// Adding a source: the form refusing a link with More options open, an add waiting for the
+	// daemon, and a done one whose source waits for confirmation.
+	await page.goto('/sources/new');
+	await page.getByLabel('AO3 link').fill('https://example.com/fixture');
+	await page.getByText('More options').click();
+	await page.getByLabel('Check for updates every').fill('5m');
+	await page.getByRole('button', { name: 'Mirror it' }).click();
+	await expect(page.getByLabel('AO3 link')).toBeFocused();
+	await shoot(page, 'source-new');
+	await page.goto(`/source-adds/${String(server.source_adds.queued)}`);
+	await expect(page.getByText("Waiting for the mirror's daemon")).toBeVisible();
+	await shoot(page, 'source-add-queued');
+	await page.goto(`/source-adds/${String(server.source_adds.confirm)}`);
+	await expect(page.getByRole('status')).toBeVisible();
+	await shoot(page, 'source-add-confirm');
 	await page.goto('/');
 
 	// A work's first chapter, with the partial-series banner and the chapter's images.

@@ -76,6 +76,7 @@ test('the header opens Status: the daemon, the mirror, the queue, requests and f
 	]);
 	await expect(rowCells(queue, 'Backfill')).toHaveText(['2', '0', '0', '0', '0']);
 	await expect(rowCells(queue, 'Poll')).toHaveText(['0', '0', '2', '0', '1']);
+	await expect(rowCells(queue, 'Source add')).toHaveText(['1', '0', '2', '2', '0']);
 	await expect(rowCells(queue, 'Tag info')).toHaveText(['0', '0', '1', '0', '0']);
 	await expect(rowCells(queue, 'Work fetch')).toHaveText(['1', '1', '0', '1', '0']);
 
@@ -90,13 +91,14 @@ test('the header opens Status: the daemon, the mirror, the queue, requests and f
 		'Series 2001: 2 of 4 works mirrored; missing parts 2, 4; not fetched yet: work 1501'
 	);
 
-	// The two failed requests, newest first, and the failed job.
+	// The two failed requests, newest first, and the failed jobs: the work fetch and two source
+	// adds.
 	const errors = page.getByRole('table', { name: 'Recent request errors' });
 	await expect(errors.getByRole('row')).toHaveCount(3);
 	await expect(errors.getByRole('row').nth(1).getByRole('cell').nth(1)).toHaveText('404');
 	await expect(errors.getByRole('row').nth(2).getByRole('cell').nth(1)).toHaveText('429');
 	const failed = page.getByRole('table', { name: 'Recent failed jobs' });
-	await expect(failed.getByRole('row')).toHaveCount(2);
+	await expect(failed.getByRole('row')).toHaveCount(4);
 	await expect(rowCells(failed, 'Work fetch').nth(2)).toHaveText('work 1501');
 	await expect(failed.getByRole('cell', { name: 'not_found: fixture failure' })).toBeVisible();
 

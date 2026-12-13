@@ -1,7 +1,8 @@
 <!--
 	The sources (docs/part4-ui.md stage 15a): every AO3 listing or work the mirror follows, a
 	page at a time, with its state, how far its works are mirrored, its next poll and last error.
-	Read-only: sources are paused, resumed and removed from the CLI.
+	Sources are added at /sources/new (stage 16b); they are paused, resumed and removed from the
+	CLI.
 -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
@@ -56,6 +57,7 @@
 
 <div class="sources">
 	<h1>Sources</h1>
+	<p><a href={resolve('/(app)/sources/new')}>Add a source</a></p>
 	{#if error !== ''}
 		<p class="error" role="alert">{error}</p>
 	{:else if list === undefined}

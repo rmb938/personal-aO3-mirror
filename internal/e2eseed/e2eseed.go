@@ -61,6 +61,8 @@ type Seeded struct {
 	Tags map[string]int64 `json:"tags"`
 	// Sources are the seeded sources' IDs, by key (SourceActive …).
 	Sources map[string]int64 `json:"sources"`
+	// SourceAdds are the seeded source adds' job IDs, by key (SourceAddQueued …).
+	SourceAdds map[string]int64 `json:"source_adds"`
 }
 
 // Accounts are the seeded accounts' keys in Seeded.Accounts, each for one group of tests, so a
@@ -84,6 +86,7 @@ var Accounts = []string{
 	"searches",      // the tag and creator search pages (web/tests/searches.spec.ts)
 	"sources",       // the status and sources pages (web/tests/sources.spec.ts)
 	"jobs",          // the jobs pages (web/tests/jobs.spec.ts)
+	"add_sources",   // adding a source and its progress (web/tests/add-source.spec.ts)
 	"screenshots",   // the UI screenshots for pull requests (web/tests/screenshots.spec.ts)
 	// Each reset test resets its own account (web/tests/reset.spec.ts), through the reset link
 	// of the same key (resets).
@@ -185,8 +188,8 @@ func requireEmpty(dir *os.Root) (err error) {
 }
 
 // seedContent writes the works, the series, the images, the tags' relations and the sources
-// with their jobs, and records in out the tag IDs tests open (seedTags) and the sources' IDs
-// (seedSources).
+// with their jobs and source adds, and records in out the tag IDs tests open (seedTags), the
+// sources' IDs (seedSources) and the source adds' job IDs (seedSourceAdds).
 func seedContent(ctx context.Context, dirs Dirs, log *slog.Logger, now time.Time, out *Seeded) (err error) {
 	st, err := store.Open(ctx, dirs.Data, store.Options{Logger: log})
 	if err != nil {
@@ -257,7 +260,10 @@ func seedContent(ctx context.Context, dirs Dirs, log *slog.Logger, now time.Time
 		if out.Tags, err = seedTags(ctx, tx); err != nil {
 			return err
 		}
-		out.Sources, err = seedSources(ctx, tx, now)
+		if out.Sources, err = seedSources(ctx, tx, now); err != nil {
+			return err
+		}
+		out.SourceAdds, err = seedSourceAdds(ctx, tx, now, out.Sources)
 		return err
 	})
 }
