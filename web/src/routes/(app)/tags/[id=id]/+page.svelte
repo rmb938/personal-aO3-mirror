@@ -17,6 +17,7 @@
 		type WorkQueryRequest
 	} from '#lib/api/api.gen.ts';
 	import { describeFailure, unreachable } from '#lib/auth/messages.ts';
+	import MirrorLink from '#lib/ops/MirrorLink.svelte';
 	import { tagKind, tagRelations } from '#lib/tags/relations.ts';
 	import WorkList from '#lib/works/WorkList.svelte';
 
@@ -89,6 +90,7 @@
 			<!-- On every mirrored work, where other tags and filters can join it. -->
 			<p><a href="{resolve('/(app)')}?tag={tag.id}">Filter works with this tag</a></p>
 		</header>
+		<p><MirrorLink url={tag.mirror_source_url} /></p>
 
 		{#if tag.info_fetched_at === undefined}
 			<p class="banner" role="note">This tag's AO3 page hasn't been mirrored yet, so its related tags aren't known.</p>

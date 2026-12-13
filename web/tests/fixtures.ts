@@ -43,6 +43,7 @@ type AccountKey =
 	| 'searches'
 	| 'sources'
 	| 'jobs'
+	| 'add_sources'
 	| 'screenshots'
 	| 'reset_both'
 	| 'reset_password'
@@ -65,6 +66,8 @@ export interface Server {
 	tags: Record<string, number>;
 	/** The seeded sources' IDs, one in each state (internal/e2eseed.SourceActive …). */
 	sources: Record<'active' | 'pending' | 'paused' | 'stopped' | 'done', number>;
+	/** The seeded source adds' job IDs, one in each way an add shows (internal/e2eseed.SourceAddQueued …). */
+	source_adds: Record<'queued' | 'done' | 'confirm' | 'exists' | 'failed', number>;
 }
 
 function server(): Server {

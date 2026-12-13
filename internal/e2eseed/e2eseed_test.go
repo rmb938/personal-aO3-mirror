@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/rmb938/personal-aO3-mirror/internal/controllers"
 	"github.com/rmb938/personal-aO3-mirror/internal/dirs/dirstest"
 	"github.com/rmb938/personal-aO3-mirror/internal/model"
 	"github.com/rmb938/personal-aO3-mirror/internal/store"
@@ -120,6 +121,39 @@ func TestSeedSources(t *testing.T) {
 		assert.Equal(t, model.DaemonStopped, hb.Phase, "a stopped daemon reads the same however long the run takes")
 		return nil
 	}))
+}
+
+// TestSeedSourceAdds: each seeded source add reads back as the API reports it.
+func TestSeedSourceAdds(t *testing.T) {
+	ctx := context.Background()
+	dirs, _ := testDirs(t)
+	seeded, err := Seed(ctx, dirs, slog.New(slog.DiscardHandler))
+	require.NoError(t, err)
+	st, err := store.Open(ctx, dirs.Data, store.Options{})
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, st.Close()) })
+	ctl := controllers.New(controllers.Options{Store: st, Logger: slog.New(slog.DiscardHandler)})
+
+	outcome := func(key string) controllers.SourceAddOutcome {
+		t.Helper()
+		o, err := ctl.SourceAddOutcome(ctx, seeded.SourceAdds[key])
+		require.NoError(t, err, key)
+		return o
+	}
+	assert.Equal(t, model.JobQueued, outcome(SourceAddQueued).State)
+	for key, source := range map[string]string{SourceAddDone: SourceActive, SourceAddConfirm: SourcePending} {
+		o := outcome(key)
+		assert.Equal(t, model.JobDone, o.State, key)
+		require.NotNil(t, o.Result, key)
+		assert.Equal(t, seeded.Sources[source], o.Result.Source.ID, key)
+		assert.Equal(t, 20, o.Result.Blurbs, key)
+	}
+	exists := outcome(SourceAddExists)
+	assert.Equal(t, model.JobFailed, exists.State)
+	assert.Equal(t, seeded.Sources[SourceActive], exists.ExistingSourceID)
+	failed := outcome(SourceAddFailed)
+	assert.Equal(t, model.JobFailed, failed.State)
+	assert.Equal(t, string(controllers.CodeNotFound), failed.Error)
 }
 
 // TestSeedRefusesUsedDir: Seed never writes into a directory that holds anything.

@@ -35,7 +35,12 @@
 		{ label: 'Fandoms', href: resolve('/(app)/media'), current: under('/media') },
 		{ label: 'Tags', href: resolve('/(app)/tags'), current: under('/tags') },
 		{ label: 'Creators', href: resolve('/(app)/creators'), current: under('/creators') },
-		{ label: 'Sources', href: resolve('/(app)/sources'), current: under('/sources') },
+		// A source add's page shows where adding a source stands.
+		{
+			label: 'Sources',
+			href: resolve('/(app)/sources'),
+			current: (path: string) => under('/sources')(path) || under('/source-adds')(path)
+		},
 		// The jobs pages are the status page's queue in full.
 		{
 			label: 'Status',

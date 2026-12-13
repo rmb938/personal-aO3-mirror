@@ -1083,8 +1083,39 @@ Same workflow as Part 4: one PR per stage, `/clear` between, the session stops f
     creators and collections do (`convert.tagSourceURL`, the tag's own name with AO3's
     escaping; a synonym gets its own URL, not its merger's). Tag listings (`QUERY /tags`) don't.
     The integration test checks it is hashed, and revealed parses back to the tag source.
-  - [ ] **16b. Add a source.** `/sources/new` and `/source-adds/[job_id]` ("Mirror flow"
+  - [x] **16b. Add a source.** `/sources/new` and `/source-adds/[job_id]` ("Mirror flow"
     above), and the "Mirror this on AO3" buttons.
+    As built: `/sources/new` (linked as "Add a source" from `/sources`) has the AO3 link, then
+    Backfill order, Priority and "Check for updates every" under More options; `?url=` fills the
+    link in. `#lib/ops/add.ts` (unit-tested) builds the body (blank options left to the
+    server), refuses before sending what the API couldn't decode (no link, a priority not a
+    whole number, a poll interval not a Go duration), reads the source ID from a `Location` and
+    maps a 422's errors to their fields: each shows its catalogue detail under its box (for a
+    link, `ao3url`'s hint), More options opening for one there, focus on the first. A 201 opens
+    the work's page once it is mirrored, else its source's (a work just added isn't fetched
+    yet, so its page would 404); a 202 opens `/source-adds/[job_id=id]` (with `?already=1`
+    when the same add was already queued, which says this request's options were dropped); a
+    409 says "That is already a source." with a link. `/source-adds/[job_id=id]` checks every
+    3 s while the page is visible (a check due while hidden runs when it shows again) and stops
+    on done, failed or cancelled; a failed check keeps the last answer and says it keeps
+    checking. It shows waiting (with a link to Status, as nothing happens without the daemon),
+    running, a retry's last error, done (the source linked, its state, the estimate: works,
+    page-1 blurbs, listing pages, requests, time, disk; the confirm command when it waits for
+    confirmation), already a source (linked from `existing_source_id`), failed (the error) and
+    cancelled; the header marks Sources there. "Mirror this on AO3" (`#lib/ops/MirrorLink.svelte`,
+    a link styled as a button) is beside the series EPUB button and under the tag, creator and
+    collection headers. The seed (`seedSourceAdds`) adds five source add jobs: queued, done (the
+    active source), done waiting for confirmation (the pending one), failed as already a source
+    and failed not found (`Seeded.source_adds`); jobs and status tests count them. ui-server
+    raises `source_add_per_hour`. A new `add_sources` account; Playwright
+    (`tests/add-source.spec.ts`) covers the link from `/sources`, refusals before sending and
+    the API's (a link to another site, a short interval), an existing source, a work's 201 (the
+    body with every option), a listing's 202 and the checks to done (clock-driven, stopping
+    there), each seeded add, `?already=1`, a 404, a 429 and every "Mirror this on AO3" link.
+    Answers that would add a source or queue a job (201, 202, 429) are mocked, since the other
+    specs count the seeded sources and jobs as they run alongside; the refusals and seeded adds
+    are real. Screenshots show the form refusing a link, a queued add and one waiting for
+    confirmation.
   - [ ] **16c. Resolve an AO3 link (Go).** `QUERY /api/v1/ao3-links` (name settled in the
     stage) with body `{url}`: 200 with the URL's `kind` (an `ao3url.Kind`, or `chapter`) and
     the local IDs that exist (`work_id` and `chapter_position`, `tag_id`, `series_id`,
@@ -1100,8 +1131,42 @@ Same workflow as Part 4: one PR per stage, `/clear` between, the session stops f
     (a chapter at its position), or offers "Not in the mirror yet. Mirror it?" leading to
     `/sources/new?url=`.
 
+- [ ] **17. Source membership and unfollowed works.** A source's "N of M works mirrored"
+  mixes works still on AO3 with ones gone from it (a deleted work stays a member and counts as
+  mirrored), and nothing names the works a full rescan missed. A work that leaves its last
+  source while still on AO3 is kept but never fetched again (every automatic fetch comes from a
+  source), and nothing says so. Decided with the user (2026-12-13):
+  - No rescan triggered by AO3's total changing (a busy tag would be rescanned daily); show
+    what the mirror already knows instead.
+  - Sources decide what is kept current; the mirror keeps everything it ever fetched. A work in
+    no source ("unfollowed") is a lasting state of the work, not an event to catch in time: it
+    stays listed until something follows it again. Nothing is fetched for it automatically;
+    the user can follow it with "Keep updating this work" (a single-work source).
+  - [ ] **17a. Membership and unfollowed works (Go).**
+    - `dto.Source` splits its counts: mirrored and still on AO3, gone from AO3 (deleted, hidden
+      or restricted, by status), and missed by rescans (`missed_rescans > 0`, not yet dropped).
+    - A new route lists a source's member works (paged; filter by gone from AO3 and missed by
+      rescans): each work's ID, status, `missed_rescans` and `last_seen`.
+    - `works.unfollowed_at`: set when a work's last `source_works` row goes (every place that
+      deletes them: missed rescans, series moves, source removal), cleared when a source links
+      it again. Migration (existing works in no source get the migration time). The work DTO
+      carries it (`unfollowed_at`, omitted while followed).
+    - `WorkQuery` gains `unfollowed` (`true`: only works in no source), sortable by
+      `unfollowed_at` (newest first). `GET /status` gains the count of unfollowed works.
+    - Store reads (indexes if the plans need them), leak samples, OpenAPI, `make generate`.
+  - [ ] **17b. Membership on the source page.** The split counts, and a "Membership changes"
+    list (the 17a route): works gone from AO3 and works rescans missed, each linked to its page,
+    with its status and how many rescans missed it.
+  - [ ] **17c. Unfollowed works in the UI.**
+    - The work page, for an unfollowed work: a note at the top ("No source updates this work
+      any more (left its last source on <date>). Your copy is from <last fetched>.") with
+      **Keep updating this work**, which adds it as a single-work source (`POST /sources`, the
+      16b flow) and drops the note.
+    - `/status`: "N works aren't updated by any source", linking to the filtered works list.
+    - The works filter panel: "Not updated by any source", with the sort by when they left.
+
 Each UI stage adds Playwright tests and screenshots of its new pages and states (seeded
-content only). Run `make deadcode` after 16d.
+content only). Run `make deadcode` after 17c.
 
 ## Verification
 

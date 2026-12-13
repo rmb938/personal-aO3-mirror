@@ -21,6 +21,16 @@ const (
 	SourceDone    = "done"    // a single-work source (WorkAnonymous) whose backfill is done
 )
 
+// The seeded source adds' keys in Seeded.SourceAdds (their job IDs), one for each way
+// /source-adds/[job_id] shows an add.
+const (
+	SourceAddQueued  = "queued"  // waiting for the daemon
+	SourceAddDone    = "done"    // added SourceActive
+	SourceAddConfirm = "confirm" // added SourcePending, which waits for `source confirm`
+	SourceAddExists  = "exists"  // failed: SourceActive already was a source
+	SourceAddFailed  = "failed"  // failed: AO3 had no such page
+)
+
 // No source is a series: SeriesPartial must stay out of every source to be listed as a partial
 // series on the status page.
 
@@ -176,6 +186,68 @@ func seedSources(ctx context.Context, tx *store.Tx, now time.Time) (map[string]i
 		}
 	}
 	return ids, nil
+}
+
+// seedSourceAdds writes a source add in each state /source-adds/[job_id] shows, for the sources
+// sources (by key) that seedSources wrote, and returns their job IDs by key. A done add's result
+// is its done event's detail, as the scheduler records it.
+func seedSourceAdds(ctx context.Context, tx *store.Tx, now time.Time, sources map[string]int64) (map[string]int64, error) {
+	done := func(source string, blurbs int, est controllers.Estimate) *controllers.SourceAddDetail {
+		return &controllers.SourceAddDetail{SourceID: new(sources[source]), State: new(string(sourceState(source))),
+			Blurbs: new(blurbs), Estimate: &est}
+	}
+	adds := []struct {
+		key    string
+		state  string
+		err    string
+		detail *controllers.SourceAddDetail
+	}{
+		{key: SourceAddQueued, state: model.JobQueued},
+		{key: SourceAddDone, state: model.JobDone, detail: done(SourceActive, 20, controllers.Estimate{Total: 120,
+			Pages: 6, ListingRequests: 5, WorkFetches: 100, Requests: 105, Duration: 105 * 10 * time.Second,
+			DiskBytes: 100 << 20})},
+		{key: SourceAddConfirm, state: model.JobDone, detail: done(SourcePending, 20, controllers.Estimate{Total: 6000,
+			Pages: 300, ListingRequests: 299, WorkFetches: 5980, Requests: 6279, Duration: 6279 * 10 * time.Second,
+			DiskBytes: 6 << 30})},
+		{key: SourceAddExists, state: model.JobFailed,
+			err: string(controllers.CodeSourceExists) + ":" + strconv.FormatInt(sources[SourceActive], 10)},
+		{key: SourceAddFailed, state: model.JobFailed, err: string(controllers.CodeNotFound)},
+	}
+	ids := map[string]int64{}
+	for i, a := range adds {
+		// The add's row is only kept while it waits (a finished add's is gone, as after the
+		// daemon ran it); no scheduler runs, so the queued one's URL is never fetched.
+		addID := int64(900 + i)
+		if a.state == model.JobQueued {
+			var err error
+			if addID, err = tx.InsertSourceAdd(ctx, store.SourceAdd{URL: "/tags/Fixture Queued Tag/works"}); err != nil {
+				return nil, err
+			}
+		}
+		j := seedJob{kind: jobs.KindSourceAdd, target: addID, class: jobs.ClassOnDemand, state: a.state, err: a.err,
+			key: func(int64) string { return jobs.SourceAddKey("fixture-" + strconv.Itoa(i)) }}
+		id, err := seedJobRow(ctx, tx, 0, j, now)
+		if err != nil {
+			return nil, fmt.Errorf("source add %s: %w", a.key, err)
+		}
+		if a.detail != nil {
+			if err := tx.JobEvent(ctx, id, model.JobEventDone, a.detail); err != nil {
+				return nil, err
+			}
+		}
+		ids[a.key] = id
+	}
+	return ids, nil
+}
+
+// sourceState is the state the seeded source key is left in.
+func sourceState(key string) model.SourceState {
+	for _, row := range sourceRows() {
+		if row.key == key {
+			return row.src.State
+		}
+	}
+	panic("no seeded source " + key)
 }
 
 // seedJobRow enqueues a job for source sourceID (0: none) and moves it to j.state.

@@ -14,6 +14,7 @@
 		type WorkQueryRequest
 	} from '#lib/api/api.gen.ts';
 	import { describeFailure, unreachable } from '#lib/auth/messages.ts';
+	import MirrorLink from '#lib/ops/MirrorLink.svelte';
 	import WorkList from '#lib/works/WorkList.svelte';
 
 	import type { PageProps } from './$types';
@@ -81,6 +82,7 @@
 				<p>A pseud of {creator.user}.</p>
 			{/if}
 		</header>
+		<p><MirrorLink url={creator.mirror_source_url} /></p>
 
 		<section aria-labelledby="works">
 			<h2 id="works">Works</h2>
