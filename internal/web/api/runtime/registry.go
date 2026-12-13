@@ -36,6 +36,7 @@ var responseTypes = []any{
 	dto.Creator{},
 	dto.List[dto.Creator]{},
 	dto.Collection{},
+	dto.AO3Link{},
 	dto.JobDebug{},
 	dto.WorkDebug{},
 	dto.Items[dto.Invite]{},

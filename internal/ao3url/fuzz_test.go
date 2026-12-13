@@ -46,6 +46,32 @@ func FuzzParse(f *testing.F) {
 	})
 }
 
+// FuzzParseLink checks ParseLink on any input: a rejection is content-free, an accepted URL
+// is either a bare chapter ID or Parse's source (with a chapter ID only for a work).
+func FuzzParseLink(f *testing.F) {
+	for _, s := range []string{"/works/34/chapters/5", "/chapters/5", "/chapters/0", "/chapters/-1",
+		"/works/34/chapters/x", "/chapters/99999999999999999999", "/tags/x", "http://[::1", "/works/1"} {
+		f.Add(s)
+	}
+	f.Fuzz(func(t *testing.T, raw string) {
+		l, err := ParseLink(raw)
+		if err != nil {
+			requireContentFree(t, err)
+			return
+		}
+		if l.Source.Kind == "" {
+			require.Positive(t, l.ChapterID)
+			return
+		}
+		src, err := Parse(raw)
+		require.NoError(t, err)
+		require.Equal(t, src, l.Source)
+		if l.Source.Kind != KindWork {
+			require.Zero(t, l.ChapterID)
+		}
+	})
+}
+
 func requireContentFree(t *testing.T, err error) {
 	t.Helper()
 	ue, ok := errors.AsType[*URLError](err)

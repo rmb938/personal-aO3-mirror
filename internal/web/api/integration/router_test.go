@@ -257,6 +257,10 @@ var routeSamples = map[string]routeSample{
 		content: true, body: `{"fetched":true}`},
 	"GET /api/v1/images/{sha256}": {target: "/api/v1/images/" + seedImageSHA, status: http.StatusForbidden,
 		content: true, revealStatus: http.StatusOK},
+	// The url is free text: refused hashed. Revealed, the answer holds only IDs and enums, so
+	// there is no content to find (ao3links_test.go covers it).
+	"QUERY /api/v1/ao3-links": {target: "/api/v1/ao3-links", status: http.StatusBadRequest,
+		body: `{"url":"https://archiveofourown.org/tags/` + sentinel + `fandom/works"}`},
 
 	// Admin socket only.
 	"POST /api/v1/sources/{id}/confirm": {target: "/api/v1/sources/2/confirm", status: http.StatusNoContent, fresh: true},

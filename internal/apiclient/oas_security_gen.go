@@ -50,6 +50,7 @@ var operationRolesBearerAuth = map[string][]string{
 	ListTagWorksOperation:            []string{},
 	ListWorksOperation:               []string{},
 	LogoutOperation:                  []string{},
+	QueryAO3LinkOperation:            []string{},
 	QueryCollectionWorksOperation:    []string{},
 	QueryCreatorWorksOperation:       []string{},
 	QueryCreatorsOperation:           []string{},

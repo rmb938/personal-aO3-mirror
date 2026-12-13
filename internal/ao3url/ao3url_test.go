@@ -45,6 +45,41 @@ func TestParse(t *testing.T) {
 	}
 }
 
+func TestParseLink(t *testing.T) {
+	cases := []struct {
+		in   string
+		want Link
+	}{
+		{host + "/works/123", Link{Source: Source{Kind: KindWork, Target: "123"}}},
+		{host + "/works/123/chapters/456?view_adult=true#main", Link{Source: Source{Kind: KindWork, Target: "123"}, ChapterID: 456}},
+		{"/works/123/chapters/new", Link{Source: Source{Kind: KindWork, Target: "123"}}},
+		{"/works/123/chapters/0", Link{Source: Source{Kind: KindWork, Target: "123"}}},
+		{host + "/chapters/456", Link{ChapterID: 456}},
+		{" /chapters/456/ ", Link{ChapterID: 456}},
+		{"/series/77", Link{Source: Source{Kind: KindSeries, Target: "77"}}},
+		{host + "/tags/Fixture/works?work_search%5Bcomplete%5D=T",
+			Link{Source: Source{Kind: KindTag, Target: "Fixture", Filters: url.Values{"work_search[complete]": {"T"}}}}},
+		{host + "/users/someone/pseuds/alias", Link{Source: Source{Kind: KindPseud, Target: "someone/alias"}}},
+	}
+	for _, c := range cases {
+		got, err := ParseLink(c.in)
+		if assert.NoError(t, err, "ParseLink(%q)", c.in) {
+			assert.Equal(t, c.want, got, "ParseLink(%q)", c.in)
+		}
+	}
+	for in, want := range map[string]Reason{
+		host + "/chapters/0":          ReasonUnsupportedSource,
+		host + "/chapters/-3":         ReasonUnsupportedSource,
+		"https://example.com/works/1": ReasonNotAO3,
+		host + "/works/search":        ReasonWorkSearch,
+	} {
+		_, err := ParseLink(in)
+		ue, ok := errors.AsType[*URLError](err)
+		require.True(t, ok, "ParseLink(%q): %v", in, err)
+		assert.Equal(t, want, ue.Reason, "ParseLink(%q)", in)
+	}
+}
+
 func TestParseErrors(t *testing.T) {
 	for in, want := range map[string]error{
 		"https://example.com/works/1": ErrNotAO3,

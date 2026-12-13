@@ -23,6 +23,7 @@ type Request interface {
 func Types() []any {
 	return []any{
 		SourceAdd{},
+		AO3LinkQuery{},
 		SourceRefresh{},
 		SourceSettings{},
 		WorkQuery{},

@@ -54,6 +54,7 @@ const (
 	LoginTOTPOperation               OperationName = "LoginTOTP"
 	LogoutOperation                  OperationName = "Logout"
 	PauseSourceOperation             OperationName = "PauseSource"
+	QueryAO3LinkOperation            OperationName = "QueryAO3Link"
 	QueryCollectionWorksOperation    OperationName = "QueryCollectionWorks"
 	QueryCreatorWorksOperation       OperationName = "QueryCreatorWorks"
 	QueryCreatorsOperation           OperationName = "QueryCreators"
