@@ -93,6 +93,14 @@ export const test = base.extend<{ server: Server }>({
 	},
 	baseURL: async ({}, use) => {
 		await use(server().url);
+	},
+	// A test can end while one of its page.route handlers is still running (its last click
+	// started a request the handler is fetching or reading); closing the page then disposes the
+	// response, and the handler's error would fail a test that passed. Drop the handlers first,
+	// ignoring errors from any still running: what they'd have answered no longer matters.
+	page: async ({ page }, use) => {
+		await use(page);
+		await page.unrouteAll({ behavior: 'ignoreErrors' });
 	}
 });
 /* eslint-enable no-empty-pattern */
