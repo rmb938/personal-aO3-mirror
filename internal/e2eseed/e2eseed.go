@@ -87,6 +87,7 @@ var Accounts = []string{
 	"sources",       // the status and sources pages (web/tests/sources.spec.ts)
 	"jobs",          // the jobs pages (web/tests/jobs.spec.ts)
 	"add_sources",   // adding a source and its progress (web/tests/add-source.spec.ts)
+	"open_links",    // the "Open an AO3 link" box (web/tests/open-link.spec.ts)
 	"screenshots",   // the UI screenshots for pull requests (web/tests/screenshots.spec.ts)
 	// Each reset test resets its own account (web/tests/reset.spec.ts), through the reset link
 	// of the same key (resets).

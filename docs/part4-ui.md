@@ -1076,7 +1076,7 @@ Same workflow as Part 4: one PR per stage, `/clear` between, the session stops f
     Clear filters, a refused source ID, a rewritten link, a missing source, paging (with the API's
     total raised), the retry, tag info and (mocked) done work job pages and a 404; screenshots
     show the list filtered to a source and the retry's page.
-- [ ] **16. Mirror and open links.**
+- [x] **16. Mirror and open links.**
   - [x] **16a. `mirror_source_url` on tags (Go).** `dto.Tag` gains it (`ao3url.BasePath` of the
     tag source), hashed like the others; OpenAPI, `make generate`.
     As built: `GET /tags/{id}` and `/tags/by-name/{name}` carry it, always set, as series,
@@ -1145,9 +1145,22 @@ Same workflow as Part 4: one PR per stage, `/clear` between, the session stops f
     hashed, like `QUERY /tags` with a name), under the search rate limit (tested), and logs
     nothing of the url. The leak sample is the 400 (the revealed answer has no content to find);
     `integration/ao3links_test.go` covers each kind against the seed.
-  - [ ] **16d. The "Open an AO3 link" box.** On `/` and `/sources/new`: opens the local page
+  - [x] **16d. The "Open an AO3 link" box.** On `/` and `/sources/new`: opens the local page
     (a chapter at its position), or offers "Not in the mirror yet. Mirror it?" leading to
     `/sources/new?url=`.
+    As built: `#lib/ops/OpenLink.svelte`, under the home page's "Works" heading and below the
+    add form ("Already mirrored?"). On submit (an empty box is refused unsent) it runs
+    `QUERY /ao3-links` with the trimmed link; `#lib/ops/open.ts` (unit-tested) reads the answer
+    by its kind: the work, the chapter at its position (a chapter the work lacks opens the work),
+    the tag, series, creator (user or pseud) or collection page. Otherwise it offers the add
+    page with the link: "Not in the mirror yet. Mirror it?", or for a user's bookmarks, which
+    have no page, "Bookmarks have no page of their own in the mirror. Mirror them?"; a bare
+    `/chapters/C` the mirror lacks says to paste its work's link instead. A 422's detail shows
+    under the box, and a 429 says "Searching too fast" with the wait. The add page's specs find
+    its input with an exact label now. A new seeded `open_links` account; Playwright
+    (`tests/open-link.spec.ts`) covers each kind against the seed (a chapter by either link
+    form, a stale chapter, a tag link with filters, user and pseud links), the offers from both
+    pages, the refusals and a (mocked) 429; a screenshot shows the offer on the home page.
 
 - [ ] **17. Source membership and unfollowed works.** A source's "N of M works mirrored"
   mixes works still on AO3 with ones gone from it (a deleted work stays a member and counts as

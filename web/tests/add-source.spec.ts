@@ -40,7 +40,7 @@ test('the sources page opens the add page; a link that is no source is refused u
 	await expect(page).toHaveTitle('Add a source · ao3mirror');
 	const browse = page.getByRole('navigation', { name: 'Browse' });
 	await expect(browse.getByRole('link', { name: 'Sources' })).toHaveAttribute('aria-current', 'page');
-	const link = page.getByLabel('AO3 link');
+	const link = page.getByLabel('AO3 link', { exact: true });
 	const poll = page.getByLabel('Check for updates every');
 	await expect(poll).toBeHidden(); // under More options
 
@@ -81,7 +81,9 @@ test('a source that already exists is linked', async ({ page, server }) => {
 	const seen = await signedIn(page, server, 1);
 	await page.goto('/sources/new');
 	// The done source mirrors this work.
-	await page.getByLabel('AO3 link').fill(`https://archiveofourown.org/works/${String(server.works[2])}`);
+	await page
+		.getByLabel('AO3 link', { exact: true })
+		.fill(`https://archiveofourown.org/works/${String(server.works[2])}`);
 	await page.getByRole('button', { name: 'Mirror it' }).click();
 	await expect(page.getByRole('status')).toContainText('That is already a source.');
 	await page.getByRole('link', { name: `See source ${String(server.sources.done)}` }).click();
@@ -108,7 +110,7 @@ test('a single work opens its page, or its source until it is mirrored', async (
 	});
 
 	await page.goto('/sources/new');
-	await page.getByLabel('AO3 link').fill(` https://archiveofourown.org/works/${String(work)} `);
+	await page.getByLabel('AO3 link', { exact: true }).fill(` https://archiveofourown.org/works/${String(work)} `);
 	await page.getByText('More options').click();
 	await page.getByLabel('Backfill order').selectOption({ label: 'Kudos, descending' });
 	await page.getByLabel('Priority').fill('-5');
@@ -127,7 +129,7 @@ test('a single work opens its page, or its source until it is mirrored', async (
 
 	fetched = 0;
 	await page.goto('/sources/new');
-	await page.getByLabel('AO3 link').fill(`https://archiveofourown.org/works/${String(work)}`);
+	await page.getByLabel('AO3 link', { exact: true }).fill(`https://archiveofourown.org/works/${String(work)}`);
 	await page.getByRole('button', { name: 'Mirror it' }).click();
 	await expect(page).toHaveURL(`/sources/${String(server.sources.done)}`);
 	expect(bodies[1]).toEqual({ url: `https://archiveofourown.org/works/${String(work)}` });
@@ -165,7 +167,7 @@ test('a listing opens where its add stands, checked until it is done', async ({ 
 	await page.clock.install();
 
 	await page.goto('/sources/new');
-	await page.getByLabel('AO3 link').fill('https://archiveofourown.org/tags/Fixture Fandom/works');
+	await page.getByLabel('AO3 link', { exact: true }).fill('https://archiveofourown.org/tags/Fixture Fandom/works');
 	await page.getByRole('button', { name: 'Mirror it' }).click();
 	await expect(page).toHaveURL(`/source-adds/${String(job)}`);
 	await expect(page).toHaveTitle('Adding a source · ao3mirror');
@@ -235,7 +237,7 @@ test('an add refused for going too fast says when to try again', async ({ page, 
 		})
 	);
 	await page.goto('/sources/new');
-	await page.getByLabel('AO3 link').fill('https://archiveofourown.org/works/1');
+	await page.getByLabel('AO3 link', { exact: true }).fill('https://archiveofourown.org/works/1');
 	await page.getByRole('button', { name: 'Mirror it' }).click();
 	await expect(page.getByRole('alert')).toHaveText('Too many tries. Try again in 30 seconds.');
 	expect(seen).toEqual([failedLoad(429)]);
@@ -243,7 +245,7 @@ test('an add refused for going too fast says when to try again', async ({ page, 
 
 test('"Mirror this on AO3" fills in the add page', async ({ page, server }) => {
 	const seen = await signedIn(page, server, 6);
-	const link = page.getByLabel('AO3 link');
+	const link = page.getByLabel('AO3 link', { exact: true });
 
 	await page.goto(`/tags/${String(server.tags['Fixture Fandom'])}`);
 	await page.getByRole('link', { name: 'Mirror this on AO3' }).click();
