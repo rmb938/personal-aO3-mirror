@@ -114,7 +114,8 @@ test('a single work opens its page, or its source until it is mirrored', async (
 	await page.getByLabel('Priority').fill('-5');
 	await page.getByLabel('Check for updates every').fill('12h');
 	await page.getByRole('button', { name: 'Mirror it' }).click();
-	await expect(page).toHaveURL(`/works/${String(work)}`);
+	// The work page, which goes on to its first chapter: wait for where it settles.
+	await expect(page).toHaveURL(`/works/${String(work)}/chapters/1`);
 	expect(bodies).toEqual([
 		{
 			url: `https://archiveofourown.org/works/${String(work)}`,
