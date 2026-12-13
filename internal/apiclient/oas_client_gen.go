@@ -442,6 +442,17 @@ type Invoker interface {
 	//
 	// POST /api/v1/sources/{id}/pause
 	PauseSource(ctx context.Context, params PauseSourceParams, options ...RequestOption) error
+	// QueryAO3Link invokes queryAO3Link operation.
+	//
+	// Reads the URL as `POST /api/v1/sources` does (a URL it refuses is the same 422 at `/url`, with the
+	// same details), and also takes AO3 chapter URLs: `/works/{id}/chapters/{id}` and `/chapters/{id}`,
+	// found by the stored chapters' AO3 IDs. The answer holds the local IDs that exist for it, so a client
+	// opens the local page or offers to mirror it. A user URL resolves to the pseud named like the login
+	// (AO3's default pseud). Listing filters in the URL are ignored. The URL is free text, so in hashed
+	// mode it is refused with `reveal-required`; it is never logged. It shares the search rate limit.
+	//
+	// QUERY /api/v1/ao3-links
+	QueryAO3Link(ctx context.Context, request *AO3LinkQueryRequest, options ...RequestOption) (*AO3LinkHeaders, error)
 	// QueryCollectionWorks invokes queryCollectionWorks operation.
 	//
 	// `QUERY /api/v1/works` within the works in the collection. It shares the search rate limit. 404
@@ -5808,6 +5819,108 @@ func (c *Client) sendPauseSource(ctx context.Context, params PauseSourceParams, 
 	}
 
 	result, err := decodePauseSourceResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// QueryAO3Link invokes queryAO3Link operation.
+//
+// Reads the URL as `POST /api/v1/sources` does (a URL it refuses is the same 422 at `/url`, with the
+// same details), and also takes AO3 chapter URLs: `/works/{id}/chapters/{id}` and `/chapters/{id}`,
+// found by the stored chapters' AO3 IDs. The answer holds the local IDs that exist for it, so a client
+// opens the local page or offers to mirror it. A user URL resolves to the pseud named like the login
+// (AO3's default pseud). Listing filters in the URL are ignored. The URL is free text, so in hashed
+// mode it is refused with `reveal-required`; it is never logged. It shares the search rate limit.
+//
+// QUERY /api/v1/ao3-links
+func (c *Client) QueryAO3Link(ctx context.Context, request *AO3LinkQueryRequest, options ...RequestOption) (*AO3LinkHeaders, error) {
+	res, err := c.sendQueryAO3Link(ctx, request, options...)
+	return res, err
+}
+
+func (c *Client) sendQueryAO3Link(ctx context.Context, request *AO3LinkQueryRequest, requestOptions ...RequestOption) (res *AO3LinkHeaders, err error) {
+
+	var reqCfg requestConfig
+	reqCfg.setDefaults(c.baseClient)
+	for _, o := range requestOptions {
+		o(&reqCfg)
+	}
+
+	u := c.serverURL
+	if override := reqCfg.ServerURL; override != nil {
+		u = override
+	}
+	u = uri.Clone(u)
+	var pathParts [1]string
+	pathParts[0] = "/api/v1/ao3-links"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "QUERY", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeQueryAO3LinkRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+
+			switch err := c.securityBearerAuth(ctx, QueryAO3LinkOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	if err := reqCfg.onRequest(r); err != nil {
+		return res, errors.Wrap(err, "edit request")
+	}
+
+	resp, err := reqCfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	if err := reqCfg.onResponse(resp); err != nil {
+		return res, errors.Wrap(err, "edit response")
+	}
+
+	result, err := decodeQueryAO3LinkResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

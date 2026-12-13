@@ -15,6 +15,234 @@ func (s *ProblemStatusCodeWithHeaders) Error() string {
 	return fmt.Sprintf("code %d: %+v", s.StatusCode, s.Response)
 }
 
+// Where an AO3 URL opens in the mirror. Each ID is present only when it is stored. Only IDs and enums,
+// so nothing is hashed.
+// Ref: #/components/schemas/AO3Link
+type AO3Link struct {
+	Kind AO3LinkKind `json:"kind"`
+	// The stored work of a work or chapter URL.
+	WorkID OptID `json:"work_id"`
+	// The stored chapter's position in `work_id` (`GET /api/v1/works/{id}/chapters/{position}`), for a
+	// chapter URL. Absent when the chapter isn't stored or isn't that work's.
+	ChapterPosition OptInt `json:"chapter_position"`
+	TagID           OptID  `json:"tag_id"`
+	SeriesID        OptID  `json:"series_id"`
+	// The pseud of a pseud URL, or of a user URL the pseud named like the login.
+	CreatorID    OptID `json:"creator_id"`
+	CollectionID OptID `json:"collection_id"`
+	// Whether `POST /api/v1/sources` could add it: false only for a `/chapters/{id}` URL whose chapter
+	// isn't stored (without its work ID it can't be mirrored). A user's bookmarks have no local page, so
+	// only this says what to do with them.
+	Mirrorable bool `json:"mirrorable"`
+}
+
+// GetKind returns the value of Kind.
+func (s *AO3Link) GetKind() AO3LinkKind {
+	return s.Kind
+}
+
+// GetWorkID returns the value of WorkID.
+func (s *AO3Link) GetWorkID() OptID {
+	return s.WorkID
+}
+
+// GetChapterPosition returns the value of ChapterPosition.
+func (s *AO3Link) GetChapterPosition() OptInt {
+	return s.ChapterPosition
+}
+
+// GetTagID returns the value of TagID.
+func (s *AO3Link) GetTagID() OptID {
+	return s.TagID
+}
+
+// GetSeriesID returns the value of SeriesID.
+func (s *AO3Link) GetSeriesID() OptID {
+	return s.SeriesID
+}
+
+// GetCreatorID returns the value of CreatorID.
+func (s *AO3Link) GetCreatorID() OptID {
+	return s.CreatorID
+}
+
+// GetCollectionID returns the value of CollectionID.
+func (s *AO3Link) GetCollectionID() OptID {
+	return s.CollectionID
+}
+
+// GetMirrorable returns the value of Mirrorable.
+func (s *AO3Link) GetMirrorable() bool {
+	return s.Mirrorable
+}
+
+// SetKind sets the value of Kind.
+func (s *AO3Link) SetKind(val AO3LinkKind) {
+	s.Kind = val
+}
+
+// SetWorkID sets the value of WorkID.
+func (s *AO3Link) SetWorkID(val OptID) {
+	s.WorkID = val
+}
+
+// SetChapterPosition sets the value of ChapterPosition.
+func (s *AO3Link) SetChapterPosition(val OptInt) {
+	s.ChapterPosition = val
+}
+
+// SetTagID sets the value of TagID.
+func (s *AO3Link) SetTagID(val OptID) {
+	s.TagID = val
+}
+
+// SetSeriesID sets the value of SeriesID.
+func (s *AO3Link) SetSeriesID(val OptID) {
+	s.SeriesID = val
+}
+
+// SetCreatorID sets the value of CreatorID.
+func (s *AO3Link) SetCreatorID(val OptID) {
+	s.CreatorID = val
+}
+
+// SetCollectionID sets the value of CollectionID.
+func (s *AO3Link) SetCollectionID(val OptID) {
+	s.CollectionID = val
+}
+
+// SetMirrorable sets the value of Mirrorable.
+func (s *AO3Link) SetMirrorable(val bool) {
+	s.Mirrorable = val
+}
+
+// AO3LinkHeaders wraps AO3Link with response headers.
+type AO3LinkHeaders struct {
+	AcceptQuery OptAcceptQuery
+	Response    AO3Link
+}
+
+// GetAcceptQuery returns the value of AcceptQuery.
+func (s *AO3LinkHeaders) GetAcceptQuery() OptAcceptQuery {
+	return s.AcceptQuery
+}
+
+// GetResponse returns the value of Response.
+func (s *AO3LinkHeaders) GetResponse() AO3Link {
+	return s.Response
+}
+
+// SetAcceptQuery sets the value of AcceptQuery.
+func (s *AO3LinkHeaders) SetAcceptQuery(val OptAcceptQuery) {
+	s.AcceptQuery = val
+}
+
+// SetResponse sets the value of Response.
+func (s *AO3LinkHeaders) SetResponse(val AO3Link) {
+	s.Response = val
+}
+
+// What the URL names, a source kind or `chapter` (either chapter URL form).
+// Ref: #/components/schemas/AO3LinkKind
+type AO3LinkKind string
+
+const (
+	AO3LinkKindTag           AO3LinkKind = "tag"
+	AO3LinkKindUser          AO3LinkKind = "user"
+	AO3LinkKindPseud         AO3LinkKind = "pseud"
+	AO3LinkKindUserBookmarks AO3LinkKind = "user_bookmarks"
+	AO3LinkKindSeries        AO3LinkKind = "series"
+	AO3LinkKindCollection    AO3LinkKind = "collection"
+	AO3LinkKindWork          AO3LinkKind = "work"
+	AO3LinkKindChapter       AO3LinkKind = "chapter"
+)
+
+// AllValues returns all AO3LinkKind values.
+func (AO3LinkKind) AllValues() []AO3LinkKind {
+	return []AO3LinkKind{
+		AO3LinkKindTag,
+		AO3LinkKindUser,
+		AO3LinkKindPseud,
+		AO3LinkKindUserBookmarks,
+		AO3LinkKindSeries,
+		AO3LinkKindCollection,
+		AO3LinkKindWork,
+		AO3LinkKindChapter,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AO3LinkKind) MarshalText() ([]byte, error) {
+	switch s {
+	case AO3LinkKindTag:
+		return []byte(s), nil
+	case AO3LinkKindUser:
+		return []byte(s), nil
+	case AO3LinkKindPseud:
+		return []byte(s), nil
+	case AO3LinkKindUserBookmarks:
+		return []byte(s), nil
+	case AO3LinkKindSeries:
+		return []byte(s), nil
+	case AO3LinkKindCollection:
+		return []byte(s), nil
+	case AO3LinkKindWork:
+		return []byte(s), nil
+	case AO3LinkKindChapter:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AO3LinkKind) UnmarshalText(data []byte) error {
+	switch AO3LinkKind(data) {
+	case AO3LinkKindTag:
+		*s = AO3LinkKindTag
+		return nil
+	case AO3LinkKindUser:
+		*s = AO3LinkKindUser
+		return nil
+	case AO3LinkKindPseud:
+		*s = AO3LinkKindPseud
+		return nil
+	case AO3LinkKindUserBookmarks:
+		*s = AO3LinkKindUserBookmarks
+		return nil
+	case AO3LinkKindSeries:
+		*s = AO3LinkKindSeries
+		return nil
+	case AO3LinkKindCollection:
+		*s = AO3LinkKindCollection
+		return nil
+	case AO3LinkKindWork:
+		*s = AO3LinkKindWork
+		return nil
+	case AO3LinkKindChapter:
+		*s = AO3LinkKindChapter
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/AO3LinkQueryRequest
+type AO3LinkQueryRequest struct {
+	// Any URL `POST /api/v1/sources` takes, or an AO3 chapter URL.
+	URL string `json:"url"`
+}
+
+// GetURL returns the value of URL.
+func (s *AO3LinkQueryRequest) GetURL() string {
+	return s.URL
+}
+
+// SetURL sets the value of URL.
+func (s *AO3LinkQueryRequest) SetURL(val string) {
+	s.URL = val
+}
+
 type AcceptQuery string
 
 const (

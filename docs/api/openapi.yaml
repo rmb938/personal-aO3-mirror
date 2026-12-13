@@ -911,6 +911,33 @@ paths:
             image/*:
               schema: { type: string, format: binary }
         default: { $ref: "#/components/responses/Problem" }
+  /api/v1/ao3-links:
+    query:
+      operationId: queryAO3Link
+      summary: Where a pasted AO3 URL opens in the mirror.
+      description: |
+        Reads the URL as `POST /api/v1/sources` does (a URL it refuses is the same 422 at `/url`,
+        with the same details), and also takes AO3 chapter URLs: `/works/{id}/chapters/{id}` and
+        `/chapters/{id}`, found by the stored chapters' AO3 IDs. The answer holds the local IDs
+        that exist for it, so a client opens the local page or offers to mirror it. A user URL
+        resolves to the pseud named like the login (AO3's default pseud). Listing filters in the
+        URL are ignored. The URL is free text, so in hashed mode it is refused with
+        `reveal-required`; it is never logged. It shares the search rate limit.
+      x-problems: [invalid-body, body-too-large, unsupported-media-type, forbidden, reveal-required]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AO3LinkQueryRequest" }
+      responses:
+        "200":
+          description: The local pages for the URL.
+          headers:
+            Accept-Query: { $ref: "#/components/headers/AcceptQuery" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AO3Link" }
+        default: { $ref: "#/components/responses/Problem" }
   /api/v1/debug/jobs/{id}:
     get:
       operationId: debugJob
@@ -3359,6 +3386,51 @@ components:
             The AO3 collection works URL to pass to `POST /api/v1/sources` to mirror the
             collection (hashed unless revealed). Always set: adding a collection that already is
             a source fails with `already-exists`.
+    AO3LinkQueryRequest:
+      type: object
+      required: [url]
+      additionalProperties: false
+      properties:
+        url:
+          {
+            type: string,
+            maxLength: 2048,
+            description: "Any URL `POST /api/v1/sources` takes, or an AO3 chapter URL.",
+          }
+    AO3LinkKind:
+      type: string
+      description: What the URL names, a source kind or `chapter` (either chapter URL form).
+      enum: [tag, user, pseud, user_bookmarks, series, collection, work, chapter]
+    AO3Link:
+      type: object
+      description: |
+        Where an AO3 URL opens in the mirror. Each ID is present only when it is stored. Only IDs
+        and enums, so nothing is hashed.
+      required: [kind, mirrorable]
+      additionalProperties: false
+      properties:
+        kind: { $ref: "#/components/schemas/AO3LinkKind" }
+        work_id:
+          allOf: [{ $ref: "#/components/schemas/ID" }]
+          description: The stored work of a work or chapter URL.
+        chapter_position:
+          type: integer
+          minimum: 1
+          description: |
+            The stored chapter's position in `work_id` (`GET /api/v1/works/{id}/chapters/{position}`),
+            for a chapter URL. Absent when the chapter isn't stored or isn't that work's.
+        tag_id: { $ref: "#/components/schemas/ID" }
+        series_id: { $ref: "#/components/schemas/ID" }
+        creator_id:
+          allOf: [{ $ref: "#/components/schemas/ID" }]
+          description: The pseud of a pseud URL, or of a user URL the pseud named like the login.
+        collection_id: { $ref: "#/components/schemas/ID" }
+        mirrorable:
+          type: boolean
+          description: |
+            Whether `POST /api/v1/sources` could add it: false only for a `/chapters/{id}` URL
+            whose chapter isn't stored (without its work ID it can't be mirrored). A user's
+            bookmarks have no local page, so only this says what to do with them.
     ChapterRef:
       type: object
       required: [position]

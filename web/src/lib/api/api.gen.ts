@@ -1601,6 +1601,58 @@ export interface Collection {
   mirror_source_url: string;
 }
 
+export interface AO3LinkQueryRequest {
+  /**
+     * Any URL `POST /api/v1/sources` takes, or an AO3 chapter URL.
+     * @maxLength 2048
+     */
+  url: string;
+}
+
+/**
+ * What the URL names, a source kind or `chapter` (either chapter URL form).
+ */
+export type AO3LinkKind = typeof AO3LinkKind[keyof typeof AO3LinkKind];
+
+
+export const AO3LinkKind = {
+  tag: 'tag',
+  user: 'user',
+  pseud: 'pseud',
+  user_bookmarks: 'user_bookmarks',
+  series: 'series',
+  collection: 'collection',
+  work: 'work',
+  chapter: 'chapter',
+} as const;
+
+/**
+ * Where an AO3 URL opens in the mirror. Each ID is present only when it is stored. Only IDs
+ * and enums, so nothing is hashed.
+ */
+export interface AO3Link {
+  kind: AO3LinkKind;
+  /** The stored work of a work or chapter URL. */
+  work_id?: Id;
+  /**
+     * The stored chapter's position in `work_id` (`GET /api/v1/works/{id}/chapters/{position}`),
+     * for a chapter URL. Absent when the chapter isn't stored or isn't that work's.
+     * @minimum 1
+     */
+  chapter_position?: number;
+  tag_id?: Id;
+  series_id?: Id;
+  /** The pseud of a pseud URL, or of a user URL the pseud named like the login. */
+  creator_id?: Id;
+  collection_id?: Id;
+  /**
+     * Whether `POST /api/v1/sources` could add it: false only for a `/chapters/{id}` URL
+     * whose chapter isn't stored (without its work ID it can't be mirrored). A user's
+     * bookmarks have no local page, so only this says what to do with them.
+     */
+  mirrorable: boolean;
+}
+
 /**
  * One chapter with its content. Strings other than `published_on` are content, hashed
  * unless revealed. Optional fields are omitted when unset.
@@ -4092,6 +4144,54 @@ export const getImage = async (sha256: string, options?: Parameters<typeof apiFe
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export type queryAO3LinkResponse200 = {
+  data: AO3Link
+  status: 200
+}
+
+export type queryAO3LinkResponseDefault = {
+  data: ProblemResponse
+  status: Exclude<HTTPStatusCodes, 200>
+}
+
+export type queryAO3LinkResponseSuccess = (queryAO3LinkResponse200) & {
+  headers: Headers;
+};
+export type queryAO3LinkResponseError = (queryAO3LinkResponseDefault) & {
+  headers: Headers;
+};
+
+export type queryAO3LinkResponse = (queryAO3LinkResponseSuccess | queryAO3LinkResponseError)
+
+export const getQueryAO3LinkUrl = () => {
+
+
+
+
+  return `/api/v1/ao3-links`
+}
+
+/**
+ * Reads the URL as `POST /api/v1/sources` does (a URL it refuses is the same 422 at `/url`,
+ * with the same details), and also takes AO3 chapter URLs: `/works/{id}/chapters/{id}` and
+ * `/chapters/{id}`, found by the stored chapters' AO3 IDs. The answer holds the local IDs
+ * that exist for it, so a client opens the local page or offers to mirror it. A user URL
+ * resolves to the pseud named like the login (AO3's default pseud). Listing filters in the
+ * URL are ignored. The URL is free text, so in hashed mode it is refused with
+ * `reveal-required`; it is never logged. It shares the search rate limit.
+ * @summary Where a pasted AO3 URL opens in the mirror.
+ */
+export const queryAO3Link = async (aO3LinkQueryRequest: AO3LinkQueryRequest, options?: Parameters<typeof apiFetch>[1]): Promise<queryAO3LinkResponse> => {
+
+  return apiFetch<queryAO3LinkResponse>(getQueryAO3LinkUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('QUERY', aO3LinkQueryRequest, options?.headers)
   }
 );}
 

@@ -1116,7 +1116,7 @@ Same workflow as Part 4: one PR per stage, `/clear` between, the session stops f
     specs count the seeded sources and jobs as they run alongside; the refusals and seeded adds
     are real. Screenshots show the form refusing a link, a queued add and one waiting for
     confirmation.
-  - [ ] **16c. Resolve an AO3 link (Go).** `QUERY /api/v1/ao3-links` (name settled in the
+  - [x] **16c. Resolve an AO3 link (Go).** `QUERY /api/v1/ao3-links` (name settled in the
     stage) with body `{url}`: 200 with the URL's `kind` (an `ao3url.Kind`, or `chapter`) and
     the local IDs that exist (`work_id` and `chapter_position`, `tag_id`, `series_id`,
     `creator_id`, `collection_id`), plus `mirrorable` (false for a bare `/chapters/C` whose
@@ -1127,6 +1127,24 @@ Same workflow as Part 4: one PR per stage, `/clear` between, the session stops f
     collection by name, chapter by AO3 chapter ID (with indexes if the plans need them). The
     URL is free text, so reveal-only (400 hashed); the search rate limit; never logged; only
     IDs and enums in the response. Leak sample, OpenAPI, `make generate`.
+    As built: `QUERY /api/v1/ao3-links`, body `request.AO3LinkQuery` (`{url}`), answering
+    `dto.AO3Link`: `kind` (`dto.AO3LinkKind`, its own enum: the source kinds plus `chapter`, for
+    both chapter URL forms), `work_id`, `chapter_position`, `tag_id`, `series_id`, `creator_id`,
+    `collection_id` (each omitted when not stored) and `mirrorable`. `ao3url.ParseLink` is
+    `Parse` that also reads chapter URLs (`/works/N/chapters/C` keeps the work source plus the
+    chapter ID; `/chapters/C` is the chapter ID alone; a chapter segment that isn't a positive ID
+    leaves a work URL a plain work link), fuzzed like `Parse`. The url's 422s are the source
+    add's (one `validateAO3URL` for both bodies). `controllers.ResolveAO3Link` reads in one
+    transaction: a work by ID, its chapter's position only when the chapter is that work's (so a
+    stale chapter link still opens the work), a bare chapter's work and position, a series by ID,
+    a tag by name (case-insensitive, as `by-name`), a creator by exact login and pseud (a user URL
+    uses the pseud named like the login) and a collection by exact name. A user's bookmarks have
+    no local page (only `mirrorable`). New store reads in `store/links.go` return 0 for none; meta
+    migration 0013 adds a partial index on `chapters (chapter_id)` for known IDs, and a plan test
+    checks each lookup reads one row by index. The route is reveal-only after validation (400
+    hashed, like `QUERY /tags` with a name), under the search rate limit (tested), and logs
+    nothing of the url. The leak sample is the 400 (the revealed answer has no content to find);
+    `integration/ao3links_test.go` covers each kind against the seed.
   - [ ] **16d. The "Open an AO3 link" box.** On `/` and `/sources/new`: opens the local page
     (a chapter at its position), or offers "Not in the mirror yet. Mirror it?" leading to
     `/sources/new?url=`.

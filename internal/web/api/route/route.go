@@ -43,6 +43,8 @@ const (
 	// Image's {sha256} is a downloaded image's hash (a work's images[].sha256), not an id, so
 	// Path cannot build it.
 	Image = "/api/v1/images/{sha256}"
+	// AO3Links resolves a pasted AO3 URL (QUERY body) to its local pages.
+	AO3Links = "/api/v1/ao3-links"
 
 	// Auth entry points (stage 16f): no access token needed (Anonymous).
 	AuthSignup        = "/api/v1/auth/signup"

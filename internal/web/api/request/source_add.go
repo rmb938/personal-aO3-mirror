@@ -34,13 +34,28 @@ type SourceAdd struct {
 // Validate records every invalid member. The url must parse as a supported AO3 source; each
 // ao3url rejection reason has its own detail (the CLI's hints).
 func (s *SourceAdd) Validate(v *problem.Validation) {
+	validateAO3URL(v, s.URL, func(raw string) error {
+		_, err := ao3url.Parse(raw)
+		return err
+	})
+	if s.Order != "" && !slices.Contains(s.Order.EnumValues(), string(s.Order)) {
+		v.Member(detailOrder, "order")
+	}
+	validatePriority(v, s.Priority, "priority")
+	validatePollInterval(v, s.PollInterval, "poll_interval")
+}
+
+// validateAO3URL records the url member's problem, if any: empty or over MaxSourceURLBytes, not
+// valid text, or refused by parse (an ao3url parser; each rejection reason has its own detail,
+// the CLI's hints).
+func validateAO3URL(v *problem.Validation, raw string, parse func(string) error) {
 	switch {
-	case s.URL == "" || len(s.URL) > MaxSourceURLBytes:
+	case raw == "" || len(raw) > MaxSourceURLBytes:
 		v.Member(detailSourceURLLength, "url")
-	case !problem.ValidText(s.URL, MaxSourceURLBytes):
+	case !problem.ValidText(raw, MaxSourceURLBytes):
 		v.Member(problem.DetailText, "url")
 	default:
-		if _, err := ao3url.Parse(s.URL); err != nil {
+		if err := parse(raw); err != nil {
 			d, ok := problem.URLDetail(err)
 			if !ok {
 				d = detailSourceURL
@@ -48,9 +63,4 @@ func (s *SourceAdd) Validate(v *problem.Validation) {
 			v.Member(d, "url")
 		}
 	}
-	if s.Order != "" && !slices.Contains(s.Order.EnumValues(), string(s.Order)) {
-		v.Member(detailOrder, "order")
-	}
-	validatePriority(v, s.Priority, "priority")
-	validatePollInterval(v, s.PollInterval, "poll_interval")
 }

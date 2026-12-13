@@ -210,6 +210,56 @@ func Parse(raw string) (Source, error) {
 	return Source{}, urlErr(ReasonUnsupportedSource)
 }
 
+// Link is an AO3 URL read as a page to open rather than a source to mirror: the source it
+// names (a zero Source for a bare /chapters/<id>) and, for a chapter URL, AO3's chapter ID.
+type Link struct {
+	Source    Source
+	ChapterID int64 // > 0 for /works/<id>/chapters/<id> and /chapters/<id>; else 0
+}
+
+// ParseLink is Parse that also reads chapter URLs: /works/<id>/chapters/<chapter> is the work's
+// source with its chapter ID, and /chapters/<chapter>, which Parse rejects (ReasonChapter), is a
+// Link with only the chapter ID. A chapter segment that isn't a positive ID leaves a work URL
+// a plain work link; a bare one is ReasonUnsupportedSource. Every other URL is Parse's.
+func ParseLink(raw string) (Link, error) {
+	src, err := Parse(raw)
+	if err != nil {
+		if ue, ok := errors.AsType[*URLError](err); !ok || ue.Reason != ReasonChapter {
+			return Link{}, err
+		}
+	}
+	if err == nil && src.Kind != KindWork {
+		return Link{Source: src}, nil
+	}
+	// Parse read this URL, so it parses again.
+	u, perr := url.Parse(strings.TrimSpace(raw))
+	if perr != nil {
+		return Link{}, errMalformed(perr)
+	}
+	segs := splitPath(u.EscapedPath())
+	if err != nil { // /chapters/<id>
+		id := positiveID(segs[1])
+		if id == 0 {
+			return Link{}, urlErr(ReasonUnsupportedSource)
+		}
+		return Link{ChapterID: id}, nil
+	}
+	l := Link{Source: src}
+	if len(segs) >= 4 && segs[2] == "chapters" {
+		l.ChapterID = positiveID(segs[3])
+	}
+	return l, nil
+}
+
+// positiveID parses s as an ID above 0, or returns 0.
+func positiveID(s string) int64 {
+	id, err := strconv.ParseInt(s, 10, 64)
+	if err != nil || id < 1 {
+		return 0
+	}
+	return id
+}
+
 func splitPath(p string) []string {
 	var out []string
 	for s := range strings.SplitSeq(p, "/") {
