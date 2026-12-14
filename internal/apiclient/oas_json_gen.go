@@ -14643,16 +14643,21 @@ func (s *StatusWorks) encodeFields(e *jx.Encoder) {
 		e.Int(s.NeverFetched)
 	}
 	{
+		e.FieldStart("unfollowed")
+		e.Int(s.Unfollowed)
+	}
+	{
 		e.FieldStart("parse_failures")
 		e.Int(s.ParseFailures)
 	}
 }
 
-var jsonFieldsNameOfStatusWorks = [4]string{
+var jsonFieldsNameOfStatusWorks = [5]string{
 	0: "by_status",
 	1: "fetched",
 	2: "never_fetched",
-	3: "parse_failures",
+	3: "unfollowed",
+	4: "parse_failures",
 }
 
 // Decode decodes StatusWorks from json.
@@ -14706,8 +14711,20 @@ func (s *StatusWorks) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"never_fetched\"")
 			}
-		case "parse_failures":
+		case "unfollowed":
 			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.Unfollowed = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"unfollowed\"")
+			}
+		case "parse_failures":
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Int()
 				s.ParseFailures = int(v)
@@ -14728,7 +14745,7 @@ func (s *StatusWorks) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -17235,9 +17252,15 @@ func (s *Work) encodeFields(e *jx.Encoder) {
 			s.LastFetchedAt.Encode(e)
 		}
 	}
+	{
+		if s.UnfollowedAt.Set {
+			e.FieldStart("unfollowed_at")
+			s.UnfollowedAt.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfWork = [23]string{
+var jsonFieldsNameOfWork = [24]string{
 	0:  "id",
 	1:  "status",
 	2:  "title",
@@ -17261,6 +17284,7 @@ var jsonFieldsNameOfWork = [23]string{
 	20: "chapters",
 	21: "images",
 	22: "last_fetched_at",
+	23: "unfollowed_at",
 }
 
 // Decode decodes Work from json.
@@ -17562,6 +17586,16 @@ func (s *Work) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"last_fetched_at\"")
 			}
+		case "unfollowed_at":
+			if err := func() error {
+				s.UnfollowedAt.Reset()
+				if err := s.UnfollowedAt.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"unfollowed_at\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -17725,9 +17759,15 @@ func (s *WorkBlurb) encodeFields(e *jx.Encoder) {
 			s.LastFetchedAt.Encode(e)
 		}
 	}
+	{
+		if s.UnfollowedAt.Set {
+			e.FieldStart("unfollowed_at")
+			s.UnfollowedAt.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfWorkBlurb = [18]string{
+var jsonFieldsNameOfWorkBlurb = [19]string{
 	0:  "id",
 	1:  "status",
 	2:  "title",
@@ -17746,6 +17786,7 @@ var jsonFieldsNameOfWorkBlurb = [18]string{
 	15: "tags",
 	16: "series",
 	17: "last_fetched_at",
+	18: "unfollowed_at",
 }
 
 // Decode decodes WorkBlurb from json.
@@ -17972,6 +18013,16 @@ func (s *WorkBlurb) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"last_fetched_at\"")
+			}
+		case "unfollowed_at":
+			if err := func() error {
+				s.UnfollowedAt.Reset()
+				if err := s.UnfollowedAt.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"unfollowed_at\"")
 			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
@@ -20025,6 +20076,12 @@ func (s *WorkQueryRequest) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Unfollowed.Set {
+			e.FieldStart("unfollowed")
+			s.Unfollowed.Encode(e)
+		}
+	}
+	{
 		if s.Words.Set {
 			e.FieldStart("words")
 			s.Words.Encode(e)
@@ -20080,7 +20137,7 @@ func (s *WorkQueryRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfWorkQueryRequest = [18]string{
+var jsonFieldsNameOfWorkQueryRequest = [19]string{
 	0:  "q",
 	1:  "tag_ids",
 	2:  "exclude_tag_ids",
@@ -20090,15 +20147,16 @@ var jsonFieldsNameOfWorkQueryRequest = [18]string{
 	6:  "language",
 	7:  "statuses",
 	8:  "fetched",
-	9:  "words",
-	10: "kudos",
-	11: "hits",
-	12: "comments",
-	13: "bookmarks",
-	14: "revised",
-	15: "published",
-	16: "sort",
-	17: "direction",
+	9:  "unfollowed",
+	10: "words",
+	11: "kudos",
+	12: "hits",
+	13: "comments",
+	14: "bookmarks",
+	15: "revised",
+	16: "published",
+	17: "sort",
+	18: "direction",
 }
 
 // Decode decodes WorkQueryRequest from json.
@@ -20219,6 +20277,16 @@ func (s *WorkQueryRequest) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"fetched\"")
+			}
+		case "unfollowed":
+			if err := func() error {
+				s.Unfollowed.Reset()
+				if err := s.Unfollowed.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"unfollowed\"")
 			}
 		case "words":
 			if err := func() error {
@@ -20838,6 +20906,8 @@ func (s *WorkSort) Decode(d *jx.Decoder) error {
 		*s = WorkSortTitle
 	case WorkSortCreator:
 		*s = WorkSortCreator
+	case WorkSortUnfollowed:
+		*s = WorkSortUnfollowed
 	case WorkSortBestMatch:
 		*s = WorkSortBestMatch
 	default:

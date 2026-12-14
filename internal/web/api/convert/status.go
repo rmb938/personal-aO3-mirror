@@ -20,7 +20,8 @@ func Status(r controllers.StatusReport) dto.Status {
 			ByStatus: counts(c.WorksByStatus, func(k string, n int) dto.WorkStatusCount {
 				return dto.WorkStatusCount{Status: dto.WorkStatus(k), Count: n}
 			}),
-			Fetched: c.WorksFetched, NeverFetched: c.WorksNeverFetch, ParseFailures: c.ParseFailures,
+			Fetched: c.WorksFetched, NeverFetched: c.WorksNeverFetch, Unfollowed: c.WorksUnfollowed,
+			ParseFailures: c.ParseFailures,
 		},
 		Tags:     c.Tags,
 		Creators: c.Creators,

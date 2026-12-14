@@ -6279,6 +6279,8 @@ func (s WorkSort) Validate() error {
 		return nil
 	case "creator":
 		return nil
+	case "unfollowed":
+		return nil
 	case "best_match":
 		return nil
 	default:

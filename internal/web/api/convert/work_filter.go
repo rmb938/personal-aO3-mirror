@@ -20,6 +20,7 @@ func WorkFilter(r request.WorkQuery) model.WorkFilter {
 		Language:      r.Language,
 		Statuses:      workStatuses(r.Statuses),
 		Fetched:       r.Fetched,
+		Unfollowed:    r.Unfollowed,
 		Words:         intRange(r.Words),
 		Kudos:         intRange(r.Kudos),
 		Hits:          intRange(r.Hits),

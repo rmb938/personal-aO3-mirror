@@ -1173,18 +1173,38 @@ Same workflow as Part 4: one PR per stage, `/clear` between, the session stops f
     no source ("unfollowed") is a lasting state of the work, not an event to catch in time: it
     stays listed until something follows it again. Nothing is fetched for it automatically;
     the user can follow it with "Keep updating this work" (a single-work source).
-  - [ ] **17a. Membership and unfollowed works (Go).**
-    - `dto.Source` splits its counts: mirrored and still on AO3, gone from AO3 (deleted, hidden
-      or restricted, by status), and missed by rescans (`missed_rescans > 0`, not yet dropped).
-    - A new route lists a source's member works (paged; filter by gone from AO3 and missed by
-      rescans): each work's ID, status, `missed_rescans` and `last_seen`.
-    - `works.unfollowed_at`: set when a work's last `source_works` row goes (every place that
-      deletes them: missed rescans, series moves, source removal), cleared when a source links
-      it again. Migration (existing works in no source get the migration time). The work DTO
-      carries it (`unfollowed_at`, omitted while followed).
-    - `WorkQuery` gains `unfollowed` (`true`: only works in no source), sortable by
-      `unfollowed_at` (newest first). `GET /status` gains the count of unfollowed works.
-    - Store reads (indexes if the plans need them), leak samples, OpenAPI, `make generate`.
+  - **17a. Membership and unfollowed works (Go).** Split in two PRs with the user (2026-12-14).
+    A work stored with no source at all (an on-demand fetch, a status-only row for an unknown
+    work, a too-large marker) counts as unfollowed too: `unfollowed_at` is set exactly when a
+    work has no `source_works` row.
+    - [x] **17a-1. Unfollowed works.**
+      - `works.unfollowed_at`: set when a work's last `source_works` row goes (every place that
+        deletes them: missed rescans, series moves, source removal), cleared when a source links
+        it again. Migration (existing works in no source get the migration time). The work DTO
+        carries it (`unfollowed_at`, omitted while followed).
+      - `WorkQuery` gains `unfollowed` (`true`: only works in no source), sortable by
+        `unfollowed_at` (newest first). `GET /status` gains the count of unfollowed works.
+      As built: meta migration 0014 adds the column and the index `works_unfollowed`. The
+      store keeps it in step: a new work row starts unfollowed (its insert time), every insert
+      into `source_works` (`LinkSourceWorks`, `AddSourceWork`) clears it, and every delete
+      (`RecordMissedRescan`'s drop without a check, `DropMissedSourceWorks`,
+      `DropLeftSeriesSourceWorks`, `DeleteSource` in one set-based statement before the
+      cascade) sets it to now for works left in none; a later drop never moves the time. Each
+      change logs `work unfollowed` / `work followed again` with the work ID. `WorkRow`,
+      `dto.Work` and `dto.WorkBlurb` carry `unfollowed_at`; `WorkQuery.unfollowed` is a
+      yes/no filter (`false`, works some source follows, keeps off the index with a unary `+`)
+      and `unfollowed` is a new `WorkSort` (descending by default; on GET too).
+      `GET /status` has `works.unfollowed`, and `ao3mirror status` prints it when nonzero. Store
+      tests walk every path with an invariant check, plus the migration and the plans (the
+      filter reads `works_unfollowed`, and sorts by it with no sort step); the integration
+      tests cover the filter, sort and count against the seed (whose works are in no source).
+    - [ ] **17a-2. Source membership.**
+      - `dto.Source` splits its counts: mirrored and still on AO3, gone from AO3 (deleted,
+        hidden or restricted, by status), and missed by rescans (`missed_rescans > 0`, not yet
+        dropped).
+      - A new route lists a source's member works (paged; filter by gone from AO3 and missed by
+        rescans): each work's ID, status, `missed_rescans` and `last_seen`.
+      - Store reads (indexes if the plans need them), leak samples, OpenAPI, `make generate`.
   - [ ] **17b. Membership on the source page.** The split counts, and a "Membership changes"
     list (the 17a route): works gone from AO3 and works rescans missed, each linked to its page,
     with its status and how many rescans missed it.

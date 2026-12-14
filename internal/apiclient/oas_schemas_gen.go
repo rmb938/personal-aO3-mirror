@@ -8373,6 +8373,8 @@ type StatusWorks struct {
 	Fetched  int                       `json:"fetched"`
 	// Ok works with no fetched page yet.
 	NeverFetched int `json:"never_fetched"`
+	// Works in no source: kept, but never fetched automatically.
+	Unfollowed int `json:"unfollowed"`
 	// Fetched works the current parser could not parse.
 	ParseFailures int `json:"parse_failures"`
 }
@@ -8390,6 +8392,11 @@ func (s *StatusWorks) GetFetched() int {
 // GetNeverFetched returns the value of NeverFetched.
 func (s *StatusWorks) GetNeverFetched() int {
 	return s.NeverFetched
+}
+
+// GetUnfollowed returns the value of Unfollowed.
+func (s *StatusWorks) GetUnfollowed() int {
+	return s.Unfollowed
 }
 
 // GetParseFailures returns the value of ParseFailures.
@@ -8410,6 +8417,11 @@ func (s *StatusWorks) SetFetched(val int) {
 // SetNeverFetched sets the value of NeverFetched.
 func (s *StatusWorks) SetNeverFetched(val int) {
 	s.NeverFetched = val
+}
+
+// SetUnfollowed sets the value of Unfollowed.
+func (s *StatusWorks) SetUnfollowed(val int) {
+	s.Unfollowed = val
 }
 
 // SetParseFailures sets the value of ParseFailures.
@@ -9569,6 +9581,9 @@ type Work struct {
 	Images []WorkImage `json:"images"`
 	// The last full fetch; omitted for a blurb-only work.
 	LastFetchedAt OptTimestamp `json:"last_fetched_at"`
+	// When the work was left in no source, so nothing fetches it automatically any more; omitted while a
+	// source follows it.
+	UnfollowedAt OptTimestamp `json:"unfollowed_at"`
 }
 
 // GetID returns the value of ID.
@@ -9686,6 +9701,11 @@ func (s *Work) GetLastFetchedAt() OptTimestamp {
 	return s.LastFetchedAt
 }
 
+// GetUnfollowedAt returns the value of UnfollowedAt.
+func (s *Work) GetUnfollowedAt() OptTimestamp {
+	return s.UnfollowedAt
+}
+
 // SetID sets the value of ID.
 func (s *Work) SetID(val ID) {
 	s.ID = val
@@ -9801,6 +9821,11 @@ func (s *Work) SetLastFetchedAt(val OptTimestamp) {
 	s.LastFetchedAt = val
 }
 
+// SetUnfollowedAt sets the value of UnfollowedAt.
+func (s *Work) SetUnfollowedAt(val OptTimestamp) {
+	s.UnfollowedAt = val
+}
+
 // One work in a listing: what AO3's blurb shows. Strings other than `status`, tag `type` and the
 // `_on`/`_at` dates are content, hashed unless revealed. Lists are `[]` when empty; optional fields
 // are omitted when unset.
@@ -9829,6 +9854,8 @@ type WorkBlurb struct {
 	Series []WorkSeriesPart `json:"series"`
 	// The last full fetch; omitted for a blurb-only work.
 	LastFetchedAt OptTimestamp `json:"last_fetched_at"`
+	// When the work was left in no source; omitted while a source follows it.
+	UnfollowedAt OptTimestamp `json:"unfollowed_at"`
 }
 
 // GetID returns the value of ID.
@@ -9921,6 +9948,11 @@ func (s *WorkBlurb) GetLastFetchedAt() OptTimestamp {
 	return s.LastFetchedAt
 }
 
+// GetUnfollowedAt returns the value of UnfollowedAt.
+func (s *WorkBlurb) GetUnfollowedAt() OptTimestamp {
+	return s.UnfollowedAt
+}
+
 // SetID sets the value of ID.
 func (s *WorkBlurb) SetID(val ID) {
 	s.ID = val
@@ -10009,6 +10041,11 @@ func (s *WorkBlurb) SetSeries(val []WorkSeriesPart) {
 // SetLastFetchedAt sets the value of LastFetchedAt.
 func (s *WorkBlurb) SetLastFetchedAt(val OptTimestamp) {
 	s.LastFetchedAt = val
+}
+
+// SetUnfollowedAt sets the value of UnfollowedAt.
+func (s *WorkBlurb) SetUnfollowedAt(val OptTimestamp) {
+	s.UnfollowedAt = val
 }
 
 type WorkBlurbStatus string
@@ -11045,12 +11082,15 @@ type WorkQueryRequest struct {
 	// Any of these local availability states.
 	Statuses []WorkQueryRequestStatusesItem `json:"statuses"`
 	// True keeps works whose page was fetched; false, works known only from listing blurbs.
-	Fetched   OptBool       `json:"fetched"`
-	Words     OptCountRange `json:"words"`
-	Kudos     OptCountRange `json:"kudos"`
-	Hits      OptCountRange `json:"hits"`
-	Comments  OptCountRange `json:"comments"`
-	Bookmarks OptCountRange `json:"bookmarks"`
+	Fetched OptBool `json:"fetched"`
+	// True keeps works in no source (kept, but never fetched automatically; not on AO3); false, works some
+	// source follows.
+	Unfollowed OptBool       `json:"unfollowed"`
+	Words      OptCountRange `json:"words"`
+	Kudos      OptCountRange `json:"kudos"`
+	Hits       OptCountRange `json:"hits"`
+	Comments   OptCountRange `json:"comments"`
+	Bookmarks  OptCountRange `json:"bookmarks"`
 	// The last update (AO3 `date_from` / `date_to`).
 	Revised OptDateRange `json:"revised"`
 	// The first publication; excludes works with no known date (blurb-only).
@@ -11103,6 +11143,11 @@ func (s *WorkQueryRequest) GetStatuses() []WorkQueryRequestStatusesItem {
 // GetFetched returns the value of Fetched.
 func (s *WorkQueryRequest) GetFetched() OptBool {
 	return s.Fetched
+}
+
+// GetUnfollowed returns the value of Unfollowed.
+func (s *WorkQueryRequest) GetUnfollowed() OptBool {
+	return s.Unfollowed
 }
 
 // GetWords returns the value of Words.
@@ -11193,6 +11238,11 @@ func (s *WorkQueryRequest) SetStatuses(val []WorkQueryRequestStatusesItem) {
 // SetFetched sets the value of Fetched.
 func (s *WorkQueryRequest) SetFetched(val OptBool) {
 	s.Fetched = val
+}
+
+// SetUnfollowed sets the value of Unfollowed.
+func (s *WorkQueryRequest) SetUnfollowed(val OptBool) {
+	s.Unfollowed = val
 }
 
 // SetWords sets the value of Words.
@@ -11458,22 +11508,24 @@ func (s *WorkSkin) SetCSS(val OptString) {
 
 // Work listing sort column, after AO3's `sort_column`: `revised` (the default without a search query;
 // Date Updated), `published` (Date Posted), `words`, `hits`, `kudos`, `comments`, `bookmarks`,
-// `title`, `creator`, and `best_match` (AO3 Best Match: search rank, best first by default; the
-// default with a query, and only valid with one).
+// `title`, `creator`, `unfollowed` (when the work was left in no source, newest first by default; not
+// on AO3, and works a source follows sort as the oldest), and `best_match` (AO3 Best Match: search
+// rank, best first by default; the default with a query, and only valid with one).
 // Ref: #/components/schemas/WorkSort
 type WorkSort string
 
 const (
-	WorkSortRevised   WorkSort = "revised"
-	WorkSortPublished WorkSort = "published"
-	WorkSortWords     WorkSort = "words"
-	WorkSortHits      WorkSort = "hits"
-	WorkSortKudos     WorkSort = "kudos"
-	WorkSortComments  WorkSort = "comments"
-	WorkSortBookmarks WorkSort = "bookmarks"
-	WorkSortTitle     WorkSort = "title"
-	WorkSortCreator   WorkSort = "creator"
-	WorkSortBestMatch WorkSort = "best_match"
+	WorkSortRevised    WorkSort = "revised"
+	WorkSortPublished  WorkSort = "published"
+	WorkSortWords      WorkSort = "words"
+	WorkSortHits       WorkSort = "hits"
+	WorkSortKudos      WorkSort = "kudos"
+	WorkSortComments   WorkSort = "comments"
+	WorkSortBookmarks  WorkSort = "bookmarks"
+	WorkSortTitle      WorkSort = "title"
+	WorkSortCreator    WorkSort = "creator"
+	WorkSortUnfollowed WorkSort = "unfollowed"
+	WorkSortBestMatch  WorkSort = "best_match"
 )
 
 // AllValues returns all WorkSort values.
@@ -11488,6 +11540,7 @@ func (WorkSort) AllValues() []WorkSort {
 		WorkSortBookmarks,
 		WorkSortTitle,
 		WorkSortCreator,
+		WorkSortUnfollowed,
 		WorkSortBestMatch,
 	}
 }
@@ -11512,6 +11565,8 @@ func (s WorkSort) MarshalText() ([]byte, error) {
 	case WorkSortTitle:
 		return []byte(s), nil
 	case WorkSortCreator:
+		return []byte(s), nil
+	case WorkSortUnfollowed:
 		return []byte(s), nil
 	case WorkSortBestMatch:
 		return []byte(s), nil
@@ -11549,6 +11604,9 @@ func (s *WorkSort) UnmarshalText(data []byte) error {
 		return nil
 	case WorkSortCreator:
 		*s = WorkSortCreator
+		return nil
+	case WorkSortUnfollowed:
+		*s = WorkSortUnfollowed
 		return nil
 	case WorkSortBestMatch:
 		*s = WorkSortBestMatch

@@ -107,6 +107,8 @@ type WorkCounts struct {
 	Fetched  int               `json:"fetched"`
 	// NeverFetched counts ok works with no fetched page yet.
 	NeverFetched int `json:"never_fetched"`
+	// Unfollowed counts works in no source: kept, but never fetched automatically.
+	Unfollowed int `json:"unfollowed"`
 	// ParseFailures counts fetched works the current parser could not parse.
 	ParseFailures int `json:"parse_failures"`
 }

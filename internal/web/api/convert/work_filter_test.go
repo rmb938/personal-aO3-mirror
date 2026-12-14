@@ -18,7 +18,7 @@ func TestWorkFilter(t *testing.T) {
 	in := request.WorkQuery{
 		TagIDs: []int64{1, 2}, ExcludeTagIDs: []int64{3}, Complete: &yes, Crossover: &no,
 		SingleChapter: true, Language: "Fixture Language", Statuses: []dto.WorkStatus{"ok", "hidden"},
-		Fetched: &no, Words: request.IntRange{Min: &lo, Max: &hi}, Kudos: request.IntRange{Min: &lo},
+		Fetched: &no, Unfollowed: &yes, Words: request.IntRange{Min: &lo, Max: &hi}, Kudos: request.IntRange{Min: &lo},
 		Hits: request.IntRange{Max: &hi}, Comments: request.IntRange{Min: &hi}, Bookmarks: request.IntRange{Max: &lo},
 		Revised:   request.DateRange{From: "2025-01-02", To: "2025-03-04"},
 		Published: request.DateRange{To: "2024-12-31"},
@@ -28,7 +28,7 @@ func TestWorkFilter(t *testing.T) {
 	assert.Equal(t, model.WorkFilter{
 		Tags: []int64{1, 2}, ExcludeTags: []int64{3}, Complete: &yes, Crossover: &no, SingleChapter: true,
 		Language: "Fixture Language", Statuses: []model.WorkStatus{model.StatusOK, model.StatusHidden},
-		Fetched: &no, Words: model.IntRange{Min: &lo, Max: &hi}, Kudos: model.IntRange{Min: &lo},
+		Fetched: &no, Unfollowed: &yes, Words: model.IntRange{Min: &lo, Max: &hi}, Kudos: model.IntRange{Min: &lo},
 		Hits: model.IntRange{Max: &hi}, Comments: model.IntRange{Min: &hi}, Bookmarks: model.IntRange{Max: &lo},
 		Revised: model.DateRange{From: time.Date(2025, 1, 2, 0, 0, 0, 0, time.UTC),
 			To: time.Date(2025, 3, 4, 0, 0, 0, 0, time.UTC)},

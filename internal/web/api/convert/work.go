@@ -34,6 +34,7 @@ func WorkView(v controllers.WorkView) dto.Work {
 		Chapters:         convSlice(v.Chapters, chapterRef),
 		Images:           convSlice(v.Images, workImage),
 		LastFetchedAt:    utc(v.Work.LastFetched),
+		UnfollowedAt:     utc(v.Work.UnfollowedAt),
 	}
 }
 

@@ -271,6 +271,25 @@ var listPlanFilters = []model.WorkFilter{
 	{Statuses: []model.WorkStatus{model.StatusOK}},
 	{Statuses: []model.WorkStatus{model.StatusOK}, Complete: new(true), Language: "English", Fetched: new(true),
 		SingleChapter: true, Crossover: new(false)},
+	{Unfollowed: new(false)},
+}
+
+// TestWorksUnfollowedPlans checks that the unfollowed works are found by works_unfollowed, and
+// sorted by it with no sort step when the sort is by unfollowed_at.
+func TestWorksUnfollowedPlans(t *testing.T) {
+	s, _, _ := openTest(t)
+	for _, sort := range model.WorkSorts() {
+		f := model.WorkFilter{Unfollowed: new(true), Sort: sort}
+		where, args, err := workWhere(f)
+		require.NoError(t, err)
+		order, err := workOrder(f)
+		require.NoError(t, err)
+		plan := explain(t, s, `SELECT id FROM works`+where+order+` LIMIT 1 OFFSET 1`, args...)
+		require.Contains(t, plan, "INDEX works_unfollowed", "%s: %s", sort, plan)
+		if sort == model.WorkSortUnfollowed {
+			require.NotContains(t, plan, "TEMP B-TREE", plan)
+		}
+	}
 }
 
 // TestWorksTagFilterPlans checks that expanding a tag filter uses the 0005 indexes (no automatic
