@@ -82,7 +82,9 @@ func (s *Tx) upsertWork(ctx context.Context, w model.Work, origin model.Origin, 
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		res.New = true
-		if _, err := tx.ExecContext(ctx, `INSERT INTO works (id, first_seen, status_changed_at) VALUES (?, ?, ?)`, w.ID, now, now); err != nil {
+		// In no source until the caller links it (unfollowed_at, meta migration 0014).
+		if _, err := tx.ExecContext(ctx, `INSERT INTO works (id, first_seen, status_changed_at, unfollowed_at)
+			VALUES (?, ?, ?, ?)`, w.ID, now, now, now); err != nil {
 			return res, err
 		}
 	case err != nil:
@@ -386,8 +388,8 @@ func (s *Tx) SetWorkStatus(ctx context.Context, workID int64, status model.WorkS
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		// Unknown work (e.g. on-demand fetch of a deleted id): record it so we don't retry blindly.
-		_, err = s.meta.ExecContext(ctx, `INSERT INTO works (id, status, status_changed_at, first_seen, last_checked)
-			VALUES (?,?,?,?,?)`, workID, string(status), now, now, now)
+		_, err = s.meta.ExecContext(ctx, `INSERT INTO works (id, status, status_changed_at, first_seen, last_checked,
+			unfollowed_at) VALUES (?,?,?,?,?,?)`, workID, string(status), now, now, now, now)
 	}
 	s.log.Debug("work status set", "work_id", workID, "status", string(status))
 	return err
@@ -420,24 +422,26 @@ type WorkRow struct {
 	model.Work
 	Status      model.WorkStatus
 	LastFetched time.Time // zero: known from listing blurbs only, so no chapters or bodies
+	// UnfollowedAt is when the work was last left in no source (zero while one follows it).
+	UnfollowedAt time.Time
 }
 
 // workRowCols are the works columns scanWorkRow reads, in order.
 const workRowCols = `id, title, summary_html, notes_html, endnotes_html, language, words, chapters_posted,
 	chapters_expected, complete, published, revised_at, kudos, hits, comments, bookmarks, restricted, anonymous,
-	status, last_fetched`
+	status, last_fetched, unfollowed_at`
 
 // scanWorkRow scans one row of workRowCols.
 func scanWorkRow(row interface{ Scan(...any) error }) (WorkRow, error) {
 	var r WorkRow
 	w := &r.Work
 	var complete, restricted, anonymous int
-	var fetched int64
+	var fetched, unfollowed int64
 	err := row.Scan(&w.ID, &w.Title, &w.SummaryHTML, &w.NotesHTML, &w.EndNotesHTML, &w.Language, &w.Words,
 		&w.ChaptersPosted, &w.ChaptersExpected, &complete, &w.Published, &w.Revised, &w.Stats.Kudos, &w.Stats.Hits,
-		&w.Stats.Comments, &w.Stats.Bookmarks, &restricted, &anonymous, &r.Status, &fetched)
+		&w.Stats.Comments, &w.Stats.Bookmarks, &restricted, &anonymous, &r.Status, &fetched, &unfollowed)
 	w.Complete, w.Restricted, w.Anonymous = complete == 1, restricted == 1, anonymous == 1
-	r.LastFetched = unixTime(fetched)
+	r.LastFetched, r.UnfollowedAt = unixTime(fetched), unixTime(unfollowed)
 	return r, err
 }
 
@@ -573,8 +577,8 @@ func (s *Tx) MarkWorkFetchFailed(ctx context.Context, workID int64) error {
 // fragment from this file (never caller input).
 func (s *Tx) markWorkChecked(ctx context.Context, workID int64, extra string) error {
 	now := s.unix()
-	if _, err := s.meta.ExecContext(ctx, `INSERT INTO works (id, first_seen, status_changed_at) VALUES (?,?,?)
-		ON CONFLICT (id) DO NOTHING`, workID, now, now); err != nil {
+	if _, err := s.meta.ExecContext(ctx, `INSERT INTO works (id, first_seen, status_changed_at, unfollowed_at) VALUES (?,?,?,?)
+		ON CONFLICT (id) DO NOTHING`, workID, now, now, now); err != nil {
 		return err
 	}
 	_, err := s.meta.ExecContext(ctx, `UPDATE works SET last_fetched = ?, last_checked = ?, fetched_revised = revised_at,

@@ -38,6 +38,9 @@ type Work struct {
 	// were first seen.
 	Images        []WorkImage `json:"images"`
 	LastFetchedAt time.Time   `json:"last_fetched_at,omitzero"`
+	// UnfollowedAt is when the work was left in no source, so nothing fetches it automatically
+	// any more (omitted while a source follows it).
+	UnfollowedAt time.Time `json:"unfollowed_at,omitzero"`
 }
 
 // WorkImage is one image a work embeds. SrcURL is the <img src> as stored; SHA256 names the
@@ -149,7 +152,7 @@ const WorkSortBestMatch WorkSort = "best_match"
 // EnumValues lists every WorkSort.
 func (WorkSort) EnumValues() []string {
 	return []string{"revised", "published", "words", "hits", "kudos", "comments", "bookmarks", "title", "creator",
-		string(WorkSortBestMatch)}
+		"unfollowed", string(WorkSortBestMatch)}
 }
 
 // SortDirection orders a listing (an enum). Omitted, the sort column's default applies:
@@ -186,6 +189,8 @@ type WorkBlurb struct {
 	Series []WorkSeriesPart `json:"series"`
 	// LastFetchedAt is omitted for a work known only from listing blurbs.
 	LastFetchedAt time.Time `json:"last_fetched_at,omitzero"`
+	// UnfollowedAt is when the work was left in no source (omitted while a source follows it).
+	UnfollowedAt time.Time `json:"unfollowed_at,omitzero"`
 }
 
 // WorkSeriesPart is a series a work in a listing belongs to, without the mirror coverage

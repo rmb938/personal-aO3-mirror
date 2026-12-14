@@ -87,6 +87,7 @@ type Counts struct {
 	WorksByStatus   map[string]int
 	WorksFetched    int
 	WorksNeverFetch int
+	WorksUnfollowed int // in no source, so never fetched automatically
 	ParseFailures   int // fetched but not parsed (parser_version 0); fixed by reparse after a parser update
 	Tags            int
 	Creators        int
@@ -146,6 +147,7 @@ func (s *ReadTx) Counts(ctx context.Context) (Counts, error) {
 		{s.meta, `SELECT COUNT(*) FROM works WHERE last_fetched > 0`, &c.WorksFetched, nil},
 		{s.meta, `SELECT COUNT(*) FROM works WHERE last_fetched > 0 AND parser_version = 0`, &c.ParseFailures, nil},
 		{s.meta, `SELECT COUNT(*) FROM works WHERE last_fetched = 0 AND status = 'ok'`, &c.WorksNeverFetch, nil},
+		{s.meta, `SELECT COUNT(*) FROM works WHERE unfollowed_at > 0`, &c.WorksUnfollowed, nil},
 		{s.meta, `SELECT COUNT(*) FROM tags`, &c.Tags, nil},
 		{s.meta, `SELECT COUNT(*) FROM creators`, &c.Creators, nil},
 		{s.meta, `SELECT COUNT(*) FROM series`, &c.Series, nil},

@@ -20,7 +20,7 @@ func TestWorkBlurb(t *testing.T) {
 			NotesHTML: "<p>fixture notes</p>", EndNotesHTML: "<p>fixture end</p>", Language: "English", Words: 1500,
 			ChaptersPosted: 2, ChaptersExpected: 3, Complete: true, Published: "2026-01-02", Revised: "2026-02-03",
 			Stats: model.Stats{Kudos: 1, Hits: 2, Comments: 3, Bookmarks: 4},
-		}, Status: model.StatusHidden, LastFetched: fetched},
+		}, Status: model.StatusHidden, LastFetched: fetched, UnfollowedAt: fetched.Add(time.Hour)},
 		Creators: []store.CreatorRef{{ID: 5, User: "fixture_author", Pseud: "fixture_pseud"}},
 		Tags:     []store.TagRef{{ID: 6, Name: "Fixture Fandom", Type: model.TagFandom}},
 		Series:   []store.SeriesPart{{ID: 77, Title: "Fixture Series", Position: 2}},
@@ -35,8 +35,10 @@ func TestWorkBlurb(t *testing.T) {
 		Tags:          []dto.WorkTag{{ID: 6, Name: "Fixture Fandom", Type: "Fandom"}},
 		Series:        []dto.WorkSeriesPart{{ID: 77, Title: "Fixture Series", Position: 2}},
 		LastFetchedAt: fetched.UTC(),
+		UnfollowedAt:  fetched.Add(time.Hour).UTC(),
 	}, got, "notes are not part of a blurb")
 	assert.Equal(t, time.UTC, got.LastFetchedAt.Location())
+	assert.Equal(t, time.UTC, got.UnfollowedAt.Location())
 
 	blurb := WorkBlurb(controllers.WorkBlurb{Work: store.WorkRow{Work: model.Work{ID: 2}, Status: model.StatusOK}})
 	assert.Equal(t, dto.WorkBlurb{ID: 2, Status: "ok"}, blurb, "no relations are nil (written as []), no fetch time")

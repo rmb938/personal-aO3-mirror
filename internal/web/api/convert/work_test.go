@@ -20,7 +20,7 @@ func TestWorkView(t *testing.T) {
 			NotesHTML: "<p>fixture notes</p>", EndNotesHTML: "<p>fixture end</p>", Language: "English", Words: 1500,
 			ChaptersPosted: 2, ChaptersExpected: 3, Complete: false, Published: "2026-01-02", Revised: "2026-02-03",
 			Stats: model.Stats{Kudos: 1, Hits: 2, Comments: 3, Bookmarks: 4},
-		}, Status: model.StatusOK, LastFetched: fetched},
+		}, Status: model.StatusOK, LastFetched: fetched, UnfollowedAt: fetched.Add(time.Hour)},
 		Creators:    []store.CreatorRef{{ID: 5, User: "fixture_author", Pseud: "fixture_pseud"}},
 		Tags:        []store.TagRef{{ID: 6, Name: "Fixture Fandom", Type: model.TagFandom}},
 		Series:      []store.WorkSeriesPart{{ID: 77, Title: "Fixture Series", Position: 2}},
@@ -42,8 +42,10 @@ func TestWorkView(t *testing.T) {
 		Chapters:      []dto.ChapterRef{{ID: 11, Position: 1, Title: "Fixture Chapter", PublishedOn: "2026-01-02"}},
 		Images:        []dto.WorkImage{{SrcURL: "https://img.example.test/fixture.png", SHA256: "abc123", Status: "ok"}},
 		LastFetchedAt: fetched.UTC(),
+		UnfollowedAt:  fetched.Add(time.Hour).UTC(),
 	}, got)
 	assert.Equal(t, time.UTC, got.LastFetchedAt.Location())
+	assert.Equal(t, time.UTC, got.UnfollowedAt.Location())
 
 	blurb := WorkView(controllers.WorkView{Work: store.WorkRow{Work: model.Work{ID: 2}, Status: model.StatusDeleted}})
 	assert.Equal(t, dto.Work{ID: 2, Status: "deleted"}, blurb, "no relations are nil (written as []), no fetch time")

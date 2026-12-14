@@ -15,15 +15,16 @@ import (
 // workSortCols maps each sort to its works column. Each column has an index (meta migrations
 // 0001 and 0004); an index holds the rowid, so ORDER BY <col>, id walks it with no sort step.
 var workSortCols = map[model.WorkSort]string{
-	model.WorkSortRevised:   "revised_at",
-	model.WorkSortPublished: "published",
-	model.WorkSortWords:     "words",
-	model.WorkSortHits:      "hits",
-	model.WorkSortKudos:     "kudos",
-	model.WorkSortComments:  "comments",
-	model.WorkSortBookmarks: "bookmarks",
-	model.WorkSortTitle:     "title_sort",   // store/sortkeys.go, meta migration 0007
-	model.WorkSortCreator:   "creator_sort", // store/sortkeys.go, meta migration 0007
+	model.WorkSortRevised:    "revised_at",
+	model.WorkSortPublished:  "published",
+	model.WorkSortWords:      "words",
+	model.WorkSortHits:       "hits",
+	model.WorkSortKudos:      "kudos",
+	model.WorkSortComments:   "comments",
+	model.WorkSortBookmarks:  "bookmarks",
+	model.WorkSortTitle:      "title_sort",    // store/sortkeys.go, meta migration 0007
+	model.WorkSortCreator:    "creator_sort",  // store/sortkeys.go, meta migration 0007
+	model.WorkSortUnfollowed: "unfollowed_at", // meta migration 0014
 }
 
 // workOrder returns f's ORDER BY clause (with a leading space). Every order ends with id in the
@@ -173,6 +174,16 @@ func workWhere(f model.WorkFilter) (string, []any, error) {
 			cond(`last_fetched > 0`)
 		} else {
 			cond(`last_fetched = 0`)
+		}
+	}
+	if f.Unfollowed != nil {
+		if *f.Unfollowed {
+			// Few works are in no source: works_unfollowed finds them, and sorts them when the
+			// sort is by unfollowed_at.
+			cond(`unfollowed_at > 0`)
+		} else {
+			// Unary + keeps the planner off works_unfollowed: nearly every work matches.
+			cond(`+unfollowed_at = 0`)
 		}
 	}
 	for _, r := range []struct {

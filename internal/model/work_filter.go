@@ -15,6 +15,9 @@ const (
 	WorkSortBookmarks WorkSort = "bookmarks"
 	WorkSortTitle     WorkSort = "title"   // AO3 title_to_sort_on
 	WorkSortCreator   WorkSort = "creator" // AO3 authors_to_sort_on ("Creator")
+	// WorkSortUnfollowed orders by when a work was left in no source (not on AO3); works a
+	// source follows sort as the oldest.
+	WorkSortUnfollowed WorkSort = "unfollowed"
 	// WorkSortBestMatch ranks by how well a work matches WorkFilter.Query (AO3 _score, "Best
 	// Match"), so it needs one. It is the default sort when there is a query.
 	WorkSortBestMatch WorkSort = "best_match"
@@ -23,7 +26,7 @@ const (
 // WorkSorts lists every WorkSort that orders any listing, which is all but WorkSortBestMatch.
 func WorkSorts() []WorkSort {
 	return []WorkSort{WorkSortRevised, WorkSortPublished, WorkSortWords, WorkSortHits, WorkSortKudos,
-		WorkSortComments, WorkSortBookmarks, WorkSortTitle, WorkSortCreator}
+		WorkSortComments, WorkSortBookmarks, WorkSortTitle, WorkSortCreator, WorkSortUnfollowed}
 }
 
 // DefaultDirection is the sort's direction when none is given, as on AO3: ascending for title
@@ -89,6 +92,7 @@ type WorkFilter struct {
 	Language      string       // exact match on the stored language
 	Statuses      []WorkStatus // any of these (at most MaxWorkStatuses)
 	Fetched       *bool        // true: full page fetched (chapters stored); false: listing blurbs only
+	Unfollowed    *bool        // true: in no source (not fetched automatically); false: in one or more
 	Words         IntRange
 	Kudos         IntRange
 	Hits          IntRange

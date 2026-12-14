@@ -75,6 +75,9 @@ func TestQueryWorks(t *testing.T) {
 		`{"sort":"words","direction":"asc"}`:                  {seedWork, seedFetchedWork},
 		`{"sort":"title"}`:                                    {seedWork, seedFetchedWork}, // ascending by default
 		`{"crossover":true}`:                                  {},
+		// No seeded work is in a source; equal times tie on the id, newest first.
+		`{"unfollowed":true,"sort":"unfollowed"}`: {seedFetchedWork, seedWork},
+		`{"unfollowed":false}`:                    {},
 	} {
 		l := queryWorks(t, h, "/api/v1/works", body)
 		assert.Equal(t, want, workIDs(t, l), body)

@@ -217,9 +217,21 @@ func (s *Tx) UpdateSourceSettings(ctx context.Context, id int64, poll time.Durat
 }
 
 // DeleteSource removes a source and its memberships (works are kept) after cancelling its jobs.
+// Its works that no other source links become unfollowed.
 func (s *Tx) DeleteSource(ctx context.Context, id int64) error {
 	if _, err := s.CancelSourceJobs(ctx, id); err != nil {
 		return err
+	}
+	// Set-based, before the memberships cascade away: a source can have many thousands.
+	unfollowed, err := s.meta.ExecContext(ctx, `UPDATE works SET unfollowed_at = ?
+		WHERE unfollowed_at = 0 AND id IN (SELECT work_id FROM source_works WHERE source_id = ?)
+		AND NOT EXISTS (SELECT 1 FROM source_works o WHERE o.work_id = works.id AND o.source_id != ?)`,
+		s.unix(), id, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := unfollowed.RowsAffected(); n > 0 {
+		s.log.Info("works unfollowed", "source_id", id, "works", n)
 	}
 	res, err := s.meta.ExecContext(ctx, `DELETE FROM sources WHERE id = ?`, id)
 	if err != nil {
@@ -247,6 +259,9 @@ func (s *Tx) LinkSourceWorks(ctx context.Context, sourceID int64, workIDs []int6
 		}
 		if n, _ := res.RowsAffected(); n == 1 {
 			added++
+			if err := s.followWork(ctx, w); err != nil {
+				return added, err
+			}
 			continue
 		}
 		if _, err := s.meta.ExecContext(ctx, `UPDATE source_works SET last_seen = ?, missed_rescans = 0
@@ -263,9 +278,46 @@ func (s *Tx) LinkSourceWorks(ctx context.Context, sourceID int64, workIDs []int6
 // in a source whose listing stopped showing it.
 func (s *Tx) AddSourceWork(ctx context.Context, sourceID, workID int64) error {
 	now := s.unix()
-	_, err := s.meta.ExecContext(ctx, `INSERT INTO source_works (source_id, work_id, first_seen, last_seen) VALUES (?,?,?,?)
+	res, err := s.meta.ExecContext(ctx, `INSERT INTO source_works (source_id, work_id, first_seen, last_seen) VALUES (?,?,?,?)
 		ON CONFLICT (source_id, work_id) DO NOTHING`, sourceID, workID, now, now)
-	return err
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 1 {
+		return s.followWork(ctx, workID)
+	}
+	return nil
+}
+
+// followWork clears a work's unfollowed_at: a source just linked it. Every insert into
+// source_works calls it (a work stored with no source starts unfollowed).
+func (s *Tx) followWork(ctx context.Context, workID int64) error {
+	res, err := s.meta.ExecContext(ctx, `UPDATE works SET unfollowed_at = 0 WHERE id = ? AND unfollowed_at != 0`, workID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 1 {
+		s.log.Info("work followed again", "work_id", workID)
+	}
+	return nil
+}
+
+// unfollowWorks sets unfollowed_at to now on each of works that no source links any more. Every
+// delete from source_works calls it with the works it removed (DeleteSource does the same in
+// one statement).
+func (s *Tx) unfollowWorks(ctx context.Context, works ...int64) error {
+	now := s.unix()
+	for _, id := range works {
+		res, err := s.meta.ExecContext(ctx, `UPDATE works SET unfollowed_at = ? WHERE id = ? AND unfollowed_at = 0
+			AND NOT EXISTS (SELECT 1 FROM source_works sw WHERE sw.work_id = works.id)`, now, id)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 1 {
+			s.log.Info("work unfollowed", "work_id", id)
+		}
+	}
+	return nil
 }
 
 // MissedRescansToDrop is how many finished rescans in a row must miss a member work before a
@@ -289,14 +341,15 @@ func (s *Tx) RecordMissedRescan(ctx context.Context, sourceID int64, since time.
 		WHERE `+okMember+`)`, sourceID, since.Unix()); err != nil {
 		return nil, 0, err
 	}
-	res, err := s.meta.ExecContext(ctx, `DELETE FROM source_works WHERE missed_rescans >= ? AND `+okMember+`
-		AND w.fetch_failed_at != 0)`, MissedRescansToDrop, sourceID, since.Unix())
+	gone, err := queryInt64s(ctx, s.meta, `DELETE FROM source_works WHERE missed_rescans >= ? AND `+okMember+`
+		AND w.fetch_failed_at != 0) RETURNING work_id`, MissedRescansToDrop, sourceID, since.Unix())
 	if err != nil {
 		return nil, 0, err
 	}
-	if dropped, err = res.RowsAffected(); err != nil {
+	if err := s.unfollowWorks(ctx, gone...); err != nil {
 		return nil, 0, err
 	}
+	dropped = int64(len(gone))
 	check, err = queryInt64s(ctx, s.meta, `SELECT work_id FROM source_works WHERE `+okMember+`)
 		ORDER BY work_id`, sourceID, since.Unix())
 	return check, dropped, err
@@ -320,7 +373,17 @@ func (s *Tx) DropMissedSourceWorks(ctx context.Context, workID int64) (int64, er
 	if err != nil {
 		return 0, err
 	}
-	return res.RowsAffected()
+	return s.droppedMembers(ctx, res, workID)
+}
+
+// droppedMembers returns how many memberships of workID a delete removed, marking the work
+// unfollowed when it removed any and none is left.
+func (s *Tx) droppedMembers(ctx context.Context, res sql.Result, workID int64) (int64, error) {
+	n, err := res.RowsAffected()
+	if err != nil || n == 0 {
+		return n, err
+	}
+	return n, s.unfollowWorks(ctx, workID)
 }
 
 // DropLeftSeriesSourceWorks removes a work from every series source whose series is not in
@@ -340,7 +403,7 @@ func (s *Tx) DropLeftSeriesSourceWorks(ctx context.Context, workID int64, series
 	if err != nil {
 		return 0, err
 	}
-	return res.RowsAffected()
+	return s.droppedMembers(ctx, res, workID)
 }
 
 // SourceWorksNeedingFetch returns a source's member works that are ok and were never fetched or

@@ -69,13 +69,16 @@ type WorkQuery struct {
 	Language string           `json:"language,omitzero"`
 	Statuses []dto.WorkStatus `json:"statuses,omitzero"`
 	// Fetched: true keeps works whose page was fetched, false works known only from blurbs.
-	Fetched   *bool     `json:"fetched,omitzero"`
-	Words     IntRange  `json:"words,omitzero"`
-	Kudos     IntRange  `json:"kudos,omitzero"`
-	Hits      IntRange  `json:"hits,omitzero"`
-	Comments  IntRange  `json:"comments,omitzero"`
-	Bookmarks IntRange  `json:"bookmarks,omitzero"`
-	Revised   DateRange `json:"revised,omitzero"`
+	Fetched *bool `json:"fetched,omitzero"`
+	// Unfollowed: true keeps works in no source (kept, but never fetched automatically), false
+	// works some source follows.
+	Unfollowed *bool     `json:"unfollowed,omitzero"`
+	Words      IntRange  `json:"words,omitzero"`
+	Kudos      IntRange  `json:"kudos,omitzero"`
+	Hits       IntRange  `json:"hits,omitzero"`
+	Comments   IntRange  `json:"comments,omitzero"`
+	Bookmarks  IntRange  `json:"bookmarks,omitzero"`
+	Revised    DateRange `json:"revised,omitzero"`
 	// Published excludes works with no known published date (blurb-only works).
 	Published DateRange         `json:"published,omitzero"`
 	Sort      dto.WorkSort      `json:"sort,omitzero"`

@@ -28,6 +28,7 @@ func WorkBlurb(b controllers.WorkBlurb) dto.WorkBlurb {
 		Tags:             convSlice(b.Tags, workTag),
 		Series:           convSlice(b.Series, workSeriesPart),
 		LastFetchedAt:    utc(w.LastFetched),
+		UnfollowedAt:     utc(w.UnfollowedAt),
 	}
 }
 

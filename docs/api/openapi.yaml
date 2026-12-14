@@ -1994,7 +1994,7 @@ components:
         daemon: { $ref: "#/components/schemas/Daemon" }
         works:
           type: object
-          required: [by_status, fetched, never_fetched, parse_failures]
+          required: [by_status, fetched, never_fetched, unfollowed, parse_failures]
           additionalProperties: false
           properties:
             by_status:
@@ -2015,6 +2015,11 @@ components:
               {
                 type: integer,
                 description: "Ok works with no fetched page yet.",
+              }
+            unfollowed:
+              {
+                type: integer,
+                description: "Works in no source: kept, but never fetched automatically.",
               }
             parse_failures:
               {
@@ -2981,14 +2986,21 @@ components:
             $ref: "#/components/schemas/Timestamp",
             description: "The last full fetch; omitted for a blurb-only work.",
           }
+        unfollowed_at:
+          {
+            $ref: "#/components/schemas/Timestamp",
+            description: "When the work was left in no source, so nothing fetches it automatically any more; omitted while a source follows it.",
+          }
     WorkSort:
       type: string
       description: |
         Work listing sort column, after AO3's `sort_column`: `revised` (the default without a
         search query; Date Updated), `published` (Date Posted), `words`, `hits`, `kudos`,
-        `comments`, `bookmarks`, `title`, `creator`, and `best_match` (AO3 Best Match: search
-        rank, best first by default; the default with a query, and only valid with one).
-      enum: [revised, published, words, hits, kudos, comments, bookmarks, title, creator, best_match]
+        `comments`, `bookmarks`, `title`, `creator`, `unfollowed` (when the work was left in no
+        source, newest first by default; not on AO3, and works a source follows sort as the
+        oldest), and `best_match` (AO3 Best Match: search rank, best first by default; the
+        default with a query, and only valid with one).
+      enum: [revised, published, words, hits, kudos, comments, bookmarks, title, creator, unfollowed, best_match]
     SortDirection:
       type: string
       enum: [asc, desc]
@@ -3045,6 +3057,11 @@ components:
         fetched:
           type: boolean
           description: true keeps works whose page was fetched; false, works known only from listing blurbs.
+        unfollowed:
+          type: boolean
+          description: >-
+            true keeps works in no source (kept, but never fetched automatically; not on AO3);
+            false, works some source follows.
         words: { $ref: "#/components/schemas/CountRange" }
         kudos: { $ref: "#/components/schemas/CountRange" }
         hits: { $ref: "#/components/schemas/CountRange" }
@@ -3142,6 +3159,11 @@ components:
           {
             $ref: "#/components/schemas/Timestamp",
             description: "The last full fetch; omitted for a blurb-only work.",
+          }
+        unfollowed_at:
+          {
+            $ref: "#/components/schemas/Timestamp",
+            description: "When the work was left in no source; omitted while a source follows it.",
           }
     WorkSeriesPart:
       type: object

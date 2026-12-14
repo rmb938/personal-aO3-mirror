@@ -16,8 +16,8 @@ func TestStatus(t *testing.T) {
 	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.FixedZone("x", 3600))
 	r := controllers.StatusReport{
 		Counts: store.Counts{
-			WorksByStatus: map[string]int{"ok": 5, "deleted": 1}, WorksFetched: 4, WorksNeverFetch: 1, ParseFailures: 2,
-			Tags: 7, Creators: 3, Series: 1, RawPages: 4, RawBytes: 4000, RawZstdBytes: 900,
+			WorksByStatus: map[string]int{"ok": 5, "deleted": 1}, WorksFetched: 4, WorksNeverFetch: 1, WorksUnfollowed: 6,
+			ParseFailures: 2, Tags: 7, Creators: 3, Series: 1, RawPages: 4, RawBytes: 4000, RawZstdBytes: 900,
 			Requests1h: 2, Requests24h: 9, RequestsByClass: map[string]int{"ok": 8, "unavailable": 1},
 			SourcesByState: map[string]int{"active": 2},
 		},
@@ -35,7 +35,7 @@ func TestStatus(t *testing.T) {
 	got := Status(r)
 	assert.Equal(t, dto.WorkCounts{
 		ByStatus: []dto.WorkStatusCount{{Status: "deleted", Count: 1}, {Status: "ok", Count: 5}},
-		Fetched:  4, NeverFetched: 1, ParseFailures: 2,
+		Fetched:  4, NeverFetched: 1, Unfollowed: 6, ParseFailures: 2,
 	}, got.Works)
 	assert.Equal(t, [3]int{7, 3, 1}, [3]int{got.Tags, got.Creators, got.Series})
 	assert.Equal(t, dto.RawPageCounts{Count: 4, Bytes: 4000, ZstdBytes: 900}, got.RawPages)

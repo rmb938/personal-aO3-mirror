@@ -33,6 +33,9 @@ func runStatus(ctx context.Context, a *app, args []string, out, errOut io.Writer
 	}))
 	fmt.Fprintf(out, "fetched: %s, awaiting first fetch: %s, tags: %s, creators: %s, series: %s\n",
 		comma(w.Fetched), comma(w.NeverFetched), comma(st.Tags), comma(st.Creators), comma(st.Series))
+	if w.Unfollowed > 0 {
+		fmt.Fprintf(out, "in no source: %s (kept, never fetched automatically)\n", comma(w.Unfollowed))
+	}
 	if w.ParseFailures > 0 {
 		fmt.Fprintf(out, "parse failures: %s (raw pages kept and debug skeletons saved; run reparse after a parser fix)\n", comma(w.ParseFailures))
 	}

@@ -417,6 +417,8 @@ export type StatusWorks = {
   fetched: number;
   /** Ok works with no fetched page yet. */
   never_fetched: number;
+  /** Works in no source: kept, but never fetched automatically. */
+  unfollowed: number;
   /** Fetched works the current parser could not parse. */
   parse_failures: number;
 };
@@ -1296,13 +1298,17 @@ export interface Work {
   images: WorkImage[];
   /** The last full fetch; omitted for a blurb-only work. */
   last_fetched_at?: Timestamp;
+  /** When the work was left in no source, so nothing fetches it automatically any more; omitted while a source follows it. */
+  unfollowed_at?: Timestamp;
 }
 
 /**
  * Work listing sort column, after AO3's `sort_column`: `revised` (the default without a
  * search query; Date Updated), `published` (Date Posted), `words`, `hits`, `kudos`,
- * `comments`, `bookmarks`, `title`, `creator`, and `best_match` (AO3 Best Match: search
- * rank, best first by default; the default with a query, and only valid with one).
+ * `comments`, `bookmarks`, `title`, `creator`, `unfollowed` (when the work was left in no
+ * source, newest first by default; not on AO3, and works a source follows sort as the
+ * oldest), and `best_match` (AO3 Best Match: search rank, best first by default; the
+ * default with a query, and only valid with one).
  */
 export type WorkSort = typeof WorkSort[keyof typeof WorkSort];
 
@@ -1317,6 +1323,7 @@ export const WorkSort = {
   bookmarks: 'bookmarks',
   title: 'title',
   creator: 'creator',
+  unfollowed: 'unfollowed',
   best_match: 'best_match',
 } as const;
 
@@ -1395,6 +1402,8 @@ export interface WorkQueryRequest {
   statuses?: WorkQueryRequestStatusesItem[];
   /** true keeps works whose page was fetched; false, works known only from listing blurbs. */
   fetched?: boolean;
+  /** true keeps works in no source (kept, but never fetched automatically; not on AO3); false, works some source follows. */
+  unfollowed?: boolean;
   words?: CountRange;
   kudos?: CountRange;
   hits?: CountRange;
@@ -1459,6 +1468,8 @@ export interface WorkBlurb {
   series: WorkSeriesPart[];
   /** The last full fetch; omitted for a blurb-only work. */
   last_fetched_at?: Timestamp;
+  /** When the work was left in no source; omitted while a source follows it. */
+  unfollowed_at?: Timestamp;
 }
 
 export interface WorkList {
