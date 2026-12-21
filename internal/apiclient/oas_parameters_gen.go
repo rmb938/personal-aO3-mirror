@@ -172,6 +172,15 @@ type ListSeriesWorksParams struct {
 	PerPage OptInt `json:",omitempty,omitzero"`
 }
 
+// ListSourceMembersParams is parameters of listSourceMembers operation.
+type ListSourceMembersParams struct {
+	ID         ID
+	Membership OptListSourceMembersMembership `json:",omitempty,omitzero"`
+	// 1-based page number; (page-1)*per_page is at most 100000.
+	Page    OptInt `json:",omitempty,omitzero"`
+	PerPage OptInt `json:",omitempty,omitzero"`
+}
+
 // ListSourcesParams is parameters of listSources operation.
 type ListSourcesParams struct {
 	// 1-based page number; (page-1)*per_page is at most 100000.

@@ -3,6 +3,7 @@ package handlers
 import (
 	"net/http"
 
+	"github.com/rmb938/personal-aO3-mirror/internal/model"
 	"github.com/rmb938/personal-aO3-mirror/internal/web/api/convert"
 	"github.com/rmb938/personal-aO3-mirror/internal/web/api/dto"
 	"github.com/rmb938/personal-aO3-mirror/internal/web/api/request"
@@ -38,6 +39,33 @@ func (a *Handlers) GetSource(r *http.Request) (any, error) {
 		return nil, err
 	}
 	return convert.Source(s), nil
+}
+
+// ListSourceMembers is GET /api/v1/sources/{id}/members (membership, page, per_page): one page
+// of the works a source links, by work ID; membership=gone keeps those gone from AO3 and
+// membership=missed those finished rescans missed.
+func (a *Handlers) ListSourceMembers(r *http.Request) (any, error) {
+	q, err := runtime.ParseParams(r, string(dto.ParamMembership), string(dto.ParamPage), string(dto.ParamPerPage))
+	if err != nil {
+		return nil, err
+	}
+	f := model.SourceMemberFilter{SourceID: q.PathID(dto.ParamID)}
+	switch dto.SourceMembership(q.Enum(string(dto.ParamMembership), dto.SourceMembership(""), runtime.DetailMembership)) {
+	case "gone":
+		f.Gone = true
+	case "missed":
+		f.Missed = true
+	}
+	p := q.Page()
+	if err := q.Err(); err != nil {
+		return nil, err
+	}
+	f.Offset, f.Limit = p.Offset(), p.PerPage
+	items, total, err := a.ctl.ListSourceMembers(r.Context(), f)
+	if err != nil {
+		return nil, err
+	}
+	return convert.SourceMemberList(items, total, p.Page, p.PerPage), nil
 }
 
 // getSourceAdd is GET /api/v1/source-adds/{job_id}: where a queued source add stands.

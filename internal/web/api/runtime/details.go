@@ -35,6 +35,7 @@ var (
 	DetailRevealValue = problem.NewDetail("must be 1")
 	DetailJobState    = problem.OneOf(dto.JobState(""))
 	DetailJobKind     = problem.OneOf(dto.JobKind(""))
+	DetailMembership  = problem.OneOf(dto.SourceMembership(""))
 	DetailWorkSort    = problem.OneOf(dto.WorkSort(""))
 	DetailDirection   = problem.OneOf(dto.SortDirection(""))
 	DetailTagSort     = problem.OneOf(dto.TagSort(""))

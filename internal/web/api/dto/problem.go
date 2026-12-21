@@ -150,6 +150,8 @@ const (
 	ParamPosition  ParamName = "position"
 	ParamSort      ParamName = "sort"
 	ParamDirection ParamName = "direction"
+	// ParamMembership is GET /api/v1/sources/{id}/members's filter (SourceMembership).
+	ParamMembership ParamName = "membership"
 	// ParamTagName is GET /api/v1/tags/by-name/{name}'s free-text path parameter, never logged.
 	ParamTagName ParamName = "name"
 	// ParamSHA256 is GET /api/v1/images/{sha256}'s path parameter. A work's image hashes are
@@ -161,7 +163,7 @@ const (
 )
 
 var paramNames = []ParamName{ParamPage, ParamPerPage, ParamID, ParamIDs, ParamJobID, ParamState, ParamKind, ParamSourceID, ParamPosition,
-	ParamSort, ParamDirection, ParamTagName, ParamSHA256, ParamReveal}
+	ParamSort, ParamDirection, ParamMembership, ParamTagName, ParamSHA256, ParamReveal}
 
 // Known reports whether p is a declared name.
 func (p ParamName) Known() bool { return slices.Contains(paramNames, p) }

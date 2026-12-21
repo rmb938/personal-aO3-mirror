@@ -171,6 +171,15 @@ export type SourceFiltersItem = {
   values: string[];
 };
 
+/**
+ * Members gone from AO3, fetched or not, by status.
+ */
+export type SourceGoneWorks = {
+  deleted: number;
+  hidden: number;
+  restricted: number;
+};
+
 export interface Source {
   id: Id;
   kind: SourceKind;
@@ -196,8 +205,16 @@ export interface Source {
      * @nullable
      */
   est_requests: number | null;
+  /** Every work the source links. */
   member_works: number;
+  /** Members fetched at least once, gone from AO3 or not. */
   fetched_works: number;
+  /** Members fetched at least once and still on AO3 (not deleted, hidden or restricted): what the source has of total_works. */
+  mirrored_works: number;
+  /** Members gone from AO3, fetched or not, by status. */
+  gone_works: SourceGoneWorks;
+  /** Members finished rescans missed, not yet dropped (some may be gone too). */
+  missed_works: number;
   backfill?: Backfill;
   created_at?: Timestamp;
   updated_at?: Timestamp;
@@ -214,6 +231,34 @@ export interface SourceList {
   page: number;
   per_page: number;
   /** Sources over all pages. */
+  total: number;
+}
+
+export type SourceMemberStatus = typeof SourceMemberStatus[keyof typeof SourceMemberStatus];
+
+
+export const SourceMemberStatus = {
+  ok: 'ok',
+  deleted: 'deleted',
+  hidden: 'hidden',
+  restricted: 'restricted',
+  unrevealed: 'unrevealed',
+} as const;
+
+export interface SourceMember {
+  work_id: Id;
+  status: SourceMemberStatus;
+  /** Finished rescans in a row that did not list the work. */
+  missed_rescans: number;
+  /** When a listing of the source last showed the work. */
+  last_seen_at: Timestamp;
+}
+
+export interface SourceMemberList {
+  items: SourceMember[];
+  page: number;
+  per_page: number;
+  /** Matching memberships over all pages. */
   total: number;
 }
 
@@ -2075,6 +2120,28 @@ export type ListSourcesParams = {
   per_page?: PerPageParameter;
 };
 
+export type ListSourceMembersParams = {
+  membership?: ListSourceMembersMembership;
+  /**
+   * 1-based page number; (page-1)*per_page is at most 100000.
+   * @minimum 1
+   */
+  page?: PageParameter;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  per_page?: PerPageParameter;
+};
+
+export type ListSourceMembersMembership = typeof ListSourceMembersMembership[keyof typeof ListSourceMembersMembership];
+
+
+export const ListSourceMembersMembership = {
+  gone: 'gone',
+  missed: 'missed',
+} as const;
+
 export type ListJobsParams = {
   state?: JobState;
   kind?: JobKind;
@@ -2638,6 +2705,62 @@ export const removeSource = async (id: number, options?: Parameters<typeof apiFe
   {
     ...options,
     method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type listSourceMembersResponse200 = {
+  data: SourceMemberList
+  status: 200
+}
+
+export type listSourceMembersResponseDefault = {
+  data: ProblemResponse
+  status: Exclude<HTTPStatusCodes, 200>
+}
+
+export type listSourceMembersResponseSuccess = (listSourceMembersResponse200) & {
+  headers: Headers;
+};
+export type listSourceMembersResponseError = (listSourceMembersResponseDefault) & {
+  headers: Headers;
+};
+
+export type listSourceMembersResponse = (listSourceMembersResponseSuccess | listSourceMembersResponseError)
+
+export const getListSourceMembersUrl = (id: number,
+    params?: ListSourceMembersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/sources/${id}/members?${stringifiedParams}` : `/api/v1/sources/${id}/members`
+}
+
+/**
+ * Each item is a membership: the work's id and status, how many finished rescans in a row
+ * missed it and when a listing last showed it. `membership=gone` keeps the works gone from
+ * AO3 (deleted, hidden or restricted), `membership=missed` those rescans missed (a work
+ * is dropped from the source once a fetch finds it still on AO3 after two misses).
+ * @summary One page of the works a source links, by work id.
+ */
+export const listSourceMembers = async (id: number,
+    params?: ListSourceMembersParams, options?: Parameters<typeof apiFetch>[1]): Promise<listSourceMembersResponse> => {
+
+  return apiFetch<listSourceMembersResponse>(getListSourceMembersUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
 
 
   }

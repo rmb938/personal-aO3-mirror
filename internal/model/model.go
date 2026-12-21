@@ -39,6 +39,12 @@ func WorkStatuses() []WorkStatus {
 	return []WorkStatus{StatusOK, StatusDeleted, StatusHidden, StatusRestricted, StatusUnrevealed}
 }
 
+// GoneStatuses lists the statuses of a work gone from AO3 (for a source, a member in one of these
+// is gone, not mirrored). An unrevealed work is still on AO3, in its collection.
+func GoneStatuses() []WorkStatus {
+	return []WorkStatus{StatusDeleted, StatusHidden, StatusRestricted}
+}
+
 // Origin says where a Work value was parsed from; it controls which fields are authoritative.
 type Origin int
 

@@ -46,6 +46,7 @@ var operationRolesBearerAuth = map[string][]string{
 	ListMediaOperation:               []string{},
 	ListMediumFandomsOperation:       []string{},
 	ListSeriesWorksOperation:         []string{},
+	ListSourceMembersOperation:       []string{},
 	ListSourcesOperation:             []string{},
 	ListTagWorksOperation:            []string{},
 	ListWorksOperation:               []string{},
