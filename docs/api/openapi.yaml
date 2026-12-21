@@ -207,6 +207,30 @@ paths:
       responses:
         "204": { description: The source was removed. }
         default: { $ref: "#/components/responses/Problem" }
+  /api/v1/sources/{id}/members:
+    get:
+      operationId: listSourceMembers
+      summary: One page of the works a source links, by work id.
+      description: |
+        Each item is a membership: the work's id and status, how many finished rescans in a row
+        missed it and when a listing last showed it. `membership=gone` keeps the works gone from
+        AO3 (deleted, hidden or restricted), `membership=missed` those rescans missed (a work
+        is dropped from the source once a fetch finds it still on AO3 after two misses).
+      x-problems: [not-found]
+      parameters:
+        - $ref: "#/components/parameters/ID"
+        - name: membership
+          in: query
+          schema: { type: string, enum: [gone, missed] }
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: A page of the matching memberships.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SourceMemberList" }
+        default: { $ref: "#/components/responses/Problem" }
   /api/v1/sources/{id}/confirm:
     post:
       operationId: confirmSource
@@ -1676,6 +1700,9 @@ components:
           est_requests,
           member_works,
           fetched_works,
+          mirrored_works,
+          gone_works,
+          missed_works,
         ]
       additionalProperties: false
       properties:
@@ -1714,8 +1741,32 @@ components:
           { type: [integer, "null"], description: "null until known." }
         est_requests:
           { type: [integer, "null"], description: "null until known." }
-        member_works: { type: integer }
-        fetched_works: { type: integer }
+        member_works:
+          { type: integer, description: "Every work the source links." }
+        fetched_works:
+          {
+            type: integer,
+            description: "Members fetched at least once, gone from AO3 or not.",
+          }
+        mirrored_works:
+          {
+            type: integer,
+            description: "Members fetched at least once and still on AO3 (not deleted, hidden or restricted): what the source has of total_works.",
+          }
+        gone_works:
+          type: object
+          description: Members gone from AO3, fetched or not, by status.
+          required: [deleted, hidden, restricted]
+          additionalProperties: false
+          properties:
+            deleted: { type: integer }
+            hidden: { type: integer }
+            restricted: { type: integer }
+        missed_works:
+          {
+            type: integer,
+            description: "Members finished rescans missed, not yet dropped (some may be gone too).",
+          }
         backfill: { $ref: "#/components/schemas/Backfill" }
         created_at: { $ref: "#/components/schemas/Timestamp" }
         updated_at: { $ref: "#/components/schemas/Timestamp" }
@@ -1727,6 +1778,35 @@ components:
           {
             type: string,
             description: "Last poll or backfill error (hashed whole).",
+          }
+    SourceMemberList:
+      type: object
+      required: [items, page, per_page, total]
+      additionalProperties: false
+      properties:
+        items:
+          { type: array, items: { $ref: "#/components/schemas/SourceMember" } }
+        page: { type: integer }
+        per_page: { type: integer }
+        total:
+          { type: integer, description: "Matching memberships over all pages." }
+    SourceMember:
+      type: object
+      required: [work_id, status, missed_rescans, last_seen_at]
+      additionalProperties: false
+      properties:
+        work_id: { $ref: "#/components/schemas/ID" }
+        status:
+          { type: string, enum: [ok, deleted, hidden, restricted, unrevealed] }
+        missed_rescans:
+          {
+            type: integer,
+            description: "Finished rescans in a row that did not list the work.",
+          }
+        last_seen_at:
+          {
+            $ref: "#/components/schemas/Timestamp",
+            description: "When a listing of the source last showed the work.",
           }
     Backfill:
       type: object

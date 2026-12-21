@@ -34,6 +34,7 @@ func registerRoutes(a *runtime.API, c *controllers.Controllers, r *chi.Mux, admi
 	r.With(a.SourceAddRateLimit(listener, admin)).Post(route.Sources, a.Handle(h.AddSource(admin)))
 	search := a.SearchRateLimit(listener, admin) // one budget for every QUERY search route
 	r.Get(route.Source, a.Handle(h.GetSource))
+	r.Get(route.SourceMembers, a.Handle(h.ListSourceMembers))
 	r.Get(route.SourceAdd, a.Handle(h.GetSourceAdd))
 	r.Get(route.Jobs, a.Handle(h.ListJobs))
 	r.Get(route.Job, a.Handle(h.GetJob))

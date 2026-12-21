@@ -45,6 +45,7 @@ const (
 	ListMediaOperation               OperationName = "ListMedia"
 	ListMediumFandomsOperation       OperationName = "ListMediumFandoms"
 	ListSeriesWorksOperation         OperationName = "ListSeriesWorks"
+	ListSourceMembersOperation       OperationName = "ListSourceMembers"
 	ListSourcesOperation             OperationName = "ListSources"
 	ListTagWorksOperation            OperationName = "ListTagWorks"
 	ListUserSessionsOperation        OperationName = "ListUserSessions"

@@ -17,32 +17,22 @@ var ErrNoSource = errors.New("store: no such source")
 // cancelled concurrently). Callers racing with the CLI can treat it as "try again later".
 var ErrStateConflict = errors.New("store: source state conflict")
 
-// sourceBaseCols are the sources columns; sourceCols adds the member counts, which scan every
-// membership of the source (fine for status and show, too slow for every scheduler round).
-const (
-	sourceBaseCols = `id, kind, target, filters_json, path, state, backfill_order, poll_interval_s, priority,
+// sourceBaseCols are the sources columns. The member counts are a separate read
+// (fillSourceCounts), which scans every membership of the source: fine for status and show, too
+// slow for every scheduler round.
+const sourceBaseCols = `id, kind, target, filters_json, path, state, backfill_order, poll_interval_s, priority,
 	total_works, est_requests, backfill_cursor, created_at, updated_at, last_poll_at, next_poll_at,
 	last_full_scan_at, backfill_done_at, last_error`
-	sourceCountCols = `(SELECT COUNT(*) FROM source_works sw WHERE sw.source_id = sources.id),
-	(SELECT COUNT(*) FROM source_works sw JOIN works w ON w.id = sw.work_id
-	  WHERE sw.source_id = sources.id AND w.last_fetched > 0)`
-	sourceCols = sourceBaseCols + `, ` + sourceCountCols
-)
 
-func scanSource(row interface{ Scan(...any) error }) (model.Source, error) {
-	return scanSourceRow(row, true)
-}
+// goneStatusesSQL is model.GoneStatuses as an SQL list (a test keeps the two equal).
+const goneStatusesSQL = `('deleted','hidden','restricted')`
 
-func scanSourceRow(row interface{ Scan(...any) error }, counts bool) (model.Source, error) {
+func scanSourceRow(row interface{ Scan(...any) error }) (model.Source, error) {
 	var r model.Source
 	var poll, created, updated, lastPoll, nextPoll, lastScan, done int64
-	dest := []any{&r.ID, &r.Kind, &r.Target, &r.FiltersJSON, &r.Path, &r.State, &r.BackfillOrder, &poll,
+	err := row.Scan(&r.ID, &r.Kind, &r.Target, &r.FiltersJSON, &r.Path, &r.State, &r.BackfillOrder, &poll,
 		&r.Priority, &r.TotalWorks, &r.EstRequests, &r.BackfillCursor, &created, &updated, &lastPoll, &nextPoll,
-		&lastScan, &done, &r.LastError}
-	if counts {
-		dest = append(dest, &r.MemberWorks, &r.FetchedWorks)
-	}
-	err := row.Scan(dest...)
+		&lastScan, &done, &r.LastError)
 	if err != nil {
 		return r, err
 	}
@@ -86,35 +76,83 @@ func (s *ReadTx) FindSource(ctx context.Context, kind, target, filtersJSON strin
 	return id, err
 }
 
+// GetSource returns one source with its member counts, or ErrNoSource.
 func (s *ReadTx) GetSource(ctx context.Context, id int64) (model.Source, error) {
-	r, err := scanSource(s.meta.QueryRowContext(ctx, `SELECT `+sourceCols+` FROM sources WHERE id = ?`, id))
-	if errors.Is(err, sql.ErrNoRows) {
-		return r, ErrNoSource
+	r, err := s.GetSourceRow(ctx, id)
+	if err != nil {
+		return r, err
 	}
-	return r, err
+	out := []model.Source{r}
+	if err := s.fillSourceCounts(ctx, out); err != nil {
+		return r, err
+	}
+	return out[0], nil
 }
 
 // ListSources returns up to limit sources with their member counts, ordered by id, skipping the
-// first offset. The member-count subqueries run only for the returned page.
-func (s *ReadTx) ListSources(ctx context.Context, offset, limit int) ([]model.Source, error) {
+// first offset. The counts are read only for the returned page.
+func (s *ReadTx) ListSources(ctx context.Context, offset, limit int) (out []model.Source, err error) {
 	if offset < 0 || limit < 1 {
 		return nil, fmt.Errorf("store: list sources: bad page (offset %d, limit %d)", offset, limit)
 	}
-	rows, err := s.meta.QueryContext(ctx, `SELECT `+sourceCols+` FROM sources ORDER BY id LIMIT ? OFFSET ?`,
+	rows, err := s.meta.QueryContext(ctx, `SELECT `+sourceBaseCols+` FROM sources ORDER BY id LIMIT ? OFFSET ?`,
 		limit, offset)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	var out []model.Source
+	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
-		r, err := scanSource(rows)
+		r, err := scanSourceRow(rows)
 		if err != nil {
 			return nil, err
 		}
 		out = append(out, r)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	return out, s.fillSourceCounts(ctx, out)
+}
+
+// fillSourceCounts sets the member counts of srcs in one pass over their memberships (each
+// source's rows by primary key).
+func (s *ReadTx) fillSourceCounts(ctx context.Context, srcs []model.Source) (err error) {
+	if len(srcs) == 0 {
+		return nil
+	}
+	byID := make(map[int64]*model.Source, len(srcs))
+	args := make([]any, len(srcs))
+	for i := range srcs {
+		byID[srcs[i].ID] = &srcs[i]
+		args[i] = srcs[i].ID
+	}
+	// only "?,?,..." and the constant status list are concatenated; values are bound args
+	rows, err := s.meta.QueryContext(ctx, `SELECT sw.source_id, COUNT(*),
+		COALESCE(SUM(w.last_fetched > 0), 0),
+		COALESCE(SUM(w.last_fetched > 0 AND w.status NOT IN `+goneStatusesSQL+`), 0),
+		COALESCE(SUM(w.status = 'deleted'), 0), COALESCE(SUM(w.status = 'hidden'), 0),
+		COALESCE(SUM(w.status = 'restricted'), 0), COALESCE(SUM(sw.missed_rescans > 0), 0)
+		FROM source_works sw JOIN works w ON w.id = sw.work_id
+		WHERE sw.source_id IN (`+placeholders(len(args))+`) GROUP BY sw.source_id`, args...)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var id int64
+		var c model.Source
+		if err := rows.Scan(&id, &c.MemberWorks, &c.FetchedWorks, &c.MirroredWorks, &c.GoneWorks.Deleted,
+			&c.GoneWorks.Hidden, &c.GoneWorks.Restricted, &c.MissedWorks); err != nil {
+			return err
+		}
+		r := byID[id]
+		r.MemberWorks, r.FetchedWorks, r.MirroredWorks = c.MemberWorks, c.FetchedWorks, c.MirroredWorks
+		r.GoneWorks, r.MissedWorks = c.GoneWorks, c.MissedWorks
+	}
+	return rows.Err()
 }
 
 // CountSources returns the number of sources (any state).
@@ -124,11 +162,11 @@ func (s *ReadTx) CountSources(ctx context.Context) (int, error) {
 	return n, err
 }
 
-// GetSourceRow is GetSource without the member counts (MemberWorks and FetchedWorks are 0),
+// GetSourceRow is GetSource without the member counts (they are 0),
 // for crawl and settings paths that run on every page: the counts scan all of the source's
 // memberships.
 func (s *ReadTx) GetSourceRow(ctx context.Context, id int64) (model.Source, error) {
-	r, err := scanSourceRow(s.meta.QueryRowContext(ctx, `SELECT `+sourceBaseCols+` FROM sources WHERE id = ?`, id), false)
+	r, err := scanSourceRow(s.meta.QueryRowContext(ctx, `SELECT `+sourceBaseCols+` FROM sources WHERE id = ?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return r, ErrNoSource
 	}
@@ -143,7 +181,7 @@ func (s *ReadTx) SourceExists(ctx context.Context, id int64) (bool, error) {
 }
 
 // SchedulableSources returns the active and done_backfill sources without member counts
-// (MemberWorks and FetchedWorks are 0): the scheduler reads them before every job pick.
+// (they are 0): the scheduler reads them before every job pick.
 func (s *ReadTx) SchedulableSources(ctx context.Context) ([]model.Source, error) {
 	rows, err := s.meta.QueryContext(ctx, `SELECT `+sourceBaseCols+` FROM sources
 		WHERE state IN ('active','done_backfill') ORDER BY id`)
@@ -153,7 +191,7 @@ func (s *ReadTx) SchedulableSources(ctx context.Context) ([]model.Source, error)
 	defer rows.Close()
 	var out []model.Source
 	for rows.Next() {
-		r, err := scanSourceRow(rows, false)
+		r, err := scanSourceRow(rows)
 		if err != nil {
 			return nil, err
 		}
@@ -162,10 +200,58 @@ func (s *ReadTx) SchedulableSources(ctx context.Context) ([]model.Source, error)
 	return out, rows.Err()
 }
 
-// SourceWorkCounts returns how many works a source has seen and how many of those were fetched.
+// SourceWorkCounts returns how many works a source has seen and how many of those were fetched
+// (0 and 0 for a source with no members, or none).
 func (s *ReadTx) SourceWorkCounts(ctx context.Context, id int64) (seen, fetched int, err error) {
-	err = s.meta.QueryRowContext(ctx, `SELECT `+sourceCountCols+` FROM sources WHERE id = ?`, id).Scan(&seen, &fetched)
-	return seen, fetched, err
+	r := []model.Source{{ID: id}}
+	err = s.fillSourceCounts(ctx, r)
+	return r[0].MemberWorks, r[0].FetchedWorks, err
+}
+
+// ListSourceMembers returns a page of f.SourceID's members matching f, by work ID.
+func (s *ReadTx) ListSourceMembers(ctx context.Context, f model.SourceMemberFilter) (out []model.SourceMember, err error) {
+	if f.Offset < 0 || f.Limit < 1 {
+		return nil, fmt.Errorf("store: list source members: bad page (offset %d, limit %d)", f.Offset, f.Limit)
+	}
+	where, args := sourceMemberWhere(f)
+	rows, err := s.meta.QueryContext(ctx, `SELECT sw.work_id, w.status, sw.missed_rescans, sw.last_seen
+		FROM source_works sw JOIN works w ON w.id = sw.work_id`+where+` ORDER BY sw.work_id LIMIT ? OFFSET ?`,
+		append(args, f.Limit, f.Offset)...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var m model.SourceMember
+		var seen int64
+		if err := rows.Scan(&m.WorkID, &m.Status, &m.MissedRescans, &seen); err != nil {
+			return nil, err
+		}
+		m.LastSeen = unixTime(seen)
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+// CountSourceMembers returns how many of f.SourceID's members match f (the page is ignored).
+func (s *ReadTx) CountSourceMembers(ctx context.Context, f model.SourceMemberFilter) (int, error) {
+	where, args := sourceMemberWhere(f)
+	var n int
+	err := s.meta.QueryRowContext(ctx, `SELECT COUNT(*) FROM source_works sw JOIN works w ON w.id = sw.work_id`+where,
+		args...).Scan(&n)
+	return n, err
+}
+
+// sourceMemberWhere builds the WHERE clause (with a leading space) and its args for f's filters.
+func sourceMemberWhere(f model.SourceMemberFilter) (string, []any) {
+	q := ` WHERE sw.source_id = ?`
+	if f.Gone {
+		q += ` AND w.status IN ` + goneStatusesSQL
+	}
+	if f.Missed {
+		q += ` AND sw.missed_rescans > 0`
+	}
+	return q, []any{f.SourceID}
 }
 
 // SetSourceState moves a source to `to` only if its current state is one of `from`.

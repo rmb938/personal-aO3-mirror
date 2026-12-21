@@ -215,6 +215,9 @@ var routeSamples = map[string]routeSample{
 	"GET /api/v1/version":      {target: "/api/v1/version", status: http.StatusOK},
 	"GET /api/v1/sources":      {target: "/api/v1/sources", status: http.StatusOK, content: true},
 	"GET /api/v1/sources/{id}": {target: "/api/v1/sources/1", status: http.StatusOK, content: true},
+	// IDs, statuses and times only: nothing to reveal.
+	"GET /api/v1/sources/{id}/members": {target: "/api/v1/sources/1/members?membership=gone&per_page=5",
+		status: http.StatusOK},
 	// Queued on the first listener; the second gets the same job (created false).
 	"POST /api/v1/sources": {target: "/api/v1/sources", status: http.StatusAccepted,
 		body: `{"url":"https://archiveofourown.org/tags/` + sentinel + `url/works"}`},

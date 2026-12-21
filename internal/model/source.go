@@ -39,6 +39,35 @@ type Source struct {
 	LastFullScanAt time.Time
 	BackfillDoneAt time.Time
 	LastError      string
-	MemberWorks    int // works linked via source_works (filled by the store's Get/List)
-	FetchedWorks   int // of those, fetched at least once
+	// The member counts, filled by the store's GetSource and ListSources only.
+	MemberWorks  int // works linked via source_works
+	FetchedWorks int // of those, fetched at least once (any status)
+	// MirroredWorks are the members fetched at least once and still on AO3 (status not one of
+	// GoneStatuses): what a source has of AO3's TotalWorks.
+	MirroredWorks int
+	GoneWorks     GoneWorks // members gone from AO3, fetched or not
+	MissedWorks   int       // members finished rescans missed (missed_rescans > 0), not yet dropped
+}
+
+// GoneWorks counts a source's members gone from AO3, by status (GoneStatuses).
+type GoneWorks struct {
+	Deleted, Hidden, Restricted int
+}
+
+// SourceMember is one work's membership of a source (a source_works row with the work's status).
+type SourceMember struct {
+	WorkID        int64
+	Status        WorkStatus
+	MissedRescans int       // finished rescans in a row that did not list it
+	LastSeen      time.Time // last listing sighting
+}
+
+// SourceMemberFilter selects a page of a source's members, by work ID. Gone and Missed narrow it
+// to members gone from AO3 (GoneStatuses) and to members rescans missed; both must hold when both
+// are set.
+type SourceMemberFilter struct {
+	SourceID     int64
+	Gone, Missed bool
+	Offset       int // rows to skip (≥ 0)
+	Limit        int // max rows (≥ 1)
 }

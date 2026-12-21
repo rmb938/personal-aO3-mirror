@@ -60,10 +60,20 @@ type Source struct {
 	PollInterval Duration `json:"poll_interval"`
 	Priority     int      `json:"priority"`
 	// TotalWorks and EstRequests are null until known.
-	TotalWorks   *int `json:"total_works"`
-	EstRequests  *int `json:"est_requests"`
-	MemberWorks  int  `json:"member_works"`
-	FetchedWorks int  `json:"fetched_works"`
+	TotalWorks  *int `json:"total_works"`
+	EstRequests *int `json:"est_requests"`
+	// MemberWorks counts every work the source links; FetchedWorks those fetched at least once,
+	// gone from AO3 or not.
+	MemberWorks  int `json:"member_works"`
+	FetchedWorks int `json:"fetched_works"`
+	// MirroredWorks are the members fetched at least once and still on AO3: what the source has
+	// of TotalWorks.
+	MirroredWorks int `json:"mirrored_works"`
+	// GoneWorks counts the members gone from AO3, fetched or not, by status.
+	GoneWorks GoneWorks `json:"gone_works"`
+	// MissedWorks counts the members finished rescans missed, not yet dropped (some may be gone
+	// too).
+	MissedWorks int `json:"missed_works"`
 	// Backfill is the backfill position (omitted when there is none).
 	Backfill       *Backfill `json:"backfill,omitzero"`
 	CreatedAt      time.Time `json:"created_at,omitzero"`
@@ -74,6 +84,32 @@ type Source struct {
 	BackfillDoneAt time.Time `json:"backfill_done_at,omitzero"`
 	// LastError is the last poll or backfill error, e.g. "poll page N: code" (hashed whole).
 	LastError string `json:"last_error,omitzero"`
+}
+
+// GoneWorks counts a source's members gone from AO3, by work status.
+type GoneWorks struct {
+	Deleted    int `json:"deleted"`
+	Hidden     int `json:"hidden"`
+	Restricted int `json:"restricted"`
+}
+
+// SourceMembership narrows a source's member list (GET /api/v1/sources/{id}/members, an enum):
+// gone is the members gone from AO3, missed those finished rescans missed.
+type SourceMembership string
+
+// EnumValues lists every SourceMembership.
+func (SourceMembership) EnumValues() []string {
+	return []string{"gone", "missed"}
+}
+
+// SourceMember is one work a source links (GET /api/v1/sources/{id}/members).
+type SourceMember struct {
+	WorkID int64      `json:"work_id"`
+	Status WorkStatus `json:"status"`
+	// MissedRescans counts the finished rescans in a row that did not list the work.
+	MissedRescans int `json:"missed_rescans"`
+	// LastSeenAt is when a listing of the source last showed the work.
+	LastSeenAt time.Time `json:"last_seen_at"`
 }
 
 // Filter is one work_search filter of a source.

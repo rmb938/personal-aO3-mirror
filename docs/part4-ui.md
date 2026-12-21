@@ -1198,13 +1198,26 @@ Same workflow as Part 4: one PR per stage, `/clear` between, the session stops f
       tests walk every path with an invariant check, plus the migration and the plans (the
       filter reads `works_unfollowed`, and sorts by it with no sort step); the integration
       tests cover the filter, sort and count against the seed (whose works are in no source).
-    - [ ] **17a-2. Source membership.**
+    - [x] **17a-2. Source membership.**
       - `dto.Source` splits its counts: mirrored and still on AO3, gone from AO3 (deleted,
         hidden or restricted, by status), and missed by rescans (`missed_rescans > 0`, not yet
         dropped).
       - A new route lists a source's member works (paged; filter by gone from AO3 and missed by
         rescans): each work's ID, status, `missed_rescans` and `last_seen`.
       - Store reads (indexes if the plans need them), leak samples, OpenAPI, `make generate`.
+      As built: `dto.Source` keeps `member_works` and `fetched_works` (fetched, gone or not) and
+      gains `mirrored_works` (fetched and still on AO3: what 17b compares with `total_works`),
+      `gone_works` (`{deleted, hidden, restricted}`, fetched or not; `model.GoneStatuses`, so an
+      unrevealed work counts as still on AO3) and `missed_works` (may overlap the gone ones).
+      The store reads every count in one grouped pass over the sources' memberships
+      (`fillSourceCounts`, for `GetSource` and a `ListSources` page) in place of a correlated
+      subquery per count. `GET /api/v1/sources/{id}/members` (`membership=gone|missed`, page,
+      per_page; 404 for no source) lists `dto.SourceMember`s by work ID: `work_id`, `status`,
+      `missed_rescans`, `last_seen_at` (the enforcer passes times only under `_at` keys). No
+      index needed: a plan test checks the page and its count read the source's rows by
+      `source_works`' primary key with no sort step. The leak sample is an empty page (IDs,
+      enums and times only); `integration/source_members_test.go` links seeded works to the tag
+      source for the counts, filters and paging.
   - [ ] **17b. Membership on the source page.** The split counts, and a "Membership changes"
     list (the 17a route): works gone from AO3 and works rescans missed, each linked to its page,
     with its status and how many rescans missed it.

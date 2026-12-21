@@ -167,6 +167,27 @@ func (c *Controllers) GetSource(ctx context.Context, id int64) (model.Source, er
 	})
 }
 
+// ListSourceMembers returns one page of a source's members matching f (by work ID; f.Offset ≥ 0,
+// f.Limit ≥ 1) and the number matching over all pages, read in one transaction so they agree. It
+// fails with store.ErrNoSource when the source doesn't exist.
+func (c *Controllers) ListSourceMembers(ctx context.Context, f model.SourceMemberFilter) (page []model.SourceMember, total int, err error) {
+	err = c.store.InReadTx(ctx, func(ctx context.Context, tx *store.ReadTx) error {
+		ok, err := tx.SourceExists(ctx, f.SourceID)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return store.ErrNoSource
+		}
+		if page, err = tx.ListSourceMembers(ctx, f); err != nil {
+			return err
+		}
+		total, err = tx.CountSourceMembers(ctx, f)
+		return err
+	})
+	return page, total, err
+}
+
 // ListJobs returns one page of the jobs matching f (f.Offset ≥ 0, f.Limit ≥ 1, ordered by
 // f.Order) and the number of matching jobs over all pages, read in one transaction so they agree.
 func (c *Controllers) ListJobs(ctx context.Context, f model.JobFilter) (page []model.Job, total int, err error) {

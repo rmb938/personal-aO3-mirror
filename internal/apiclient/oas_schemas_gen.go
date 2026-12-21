@@ -2906,6 +2906,47 @@ func (s *JobState) UnmarshalText(data []byte) error {
 	}
 }
 
+type ListSourceMembersMembership string
+
+const (
+	ListSourceMembersMembershipGone   ListSourceMembersMembership = "gone"
+	ListSourceMembersMembershipMissed ListSourceMembersMembership = "missed"
+)
+
+// AllValues returns all ListSourceMembersMembership values.
+func (ListSourceMembersMembership) AllValues() []ListSourceMembersMembership {
+	return []ListSourceMembersMembership{
+		ListSourceMembersMembershipGone,
+		ListSourceMembersMembershipMissed,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListSourceMembersMembership) MarshalText() ([]byte, error) {
+	switch s {
+	case ListSourceMembersMembershipGone:
+		return []byte(s), nil
+	case ListSourceMembersMembershipMissed:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListSourceMembersMembership) UnmarshalText(data []byte) error {
+	switch ListSourceMembersMembership(data) {
+	case ListSourceMembersMembershipGone:
+		*s = ListSourceMembersMembershipGone
+		return nil
+	case ListSourceMembersMembershipMissed:
+		*s = ListSourceMembersMembershipMissed
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/LoginChallenge
 type LoginChallenge struct {
 	// Send with the second factor (verbatim).
@@ -4638,6 +4679,52 @@ func (o OptJobState) Get() (v JobState, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptJobState) Or(d JobState) JobState {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListSourceMembersMembership returns new OptListSourceMembersMembership with value set to v.
+func NewOptListSourceMembersMembership(v ListSourceMembersMembership) OptListSourceMembersMembership {
+	return OptListSourceMembersMembership{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListSourceMembersMembership is optional ListSourceMembersMembership.
+type OptListSourceMembersMembership struct {
+	Value ListSourceMembersMembership
+	Set   bool
+}
+
+// IsSet returns true if OptListSourceMembersMembership was set.
+func (o OptListSourceMembersMembership) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListSourceMembersMembership) Reset() {
+	var v ListSourceMembersMembership
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListSourceMembersMembership) SetTo(v ListSourceMembersMembership) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListSourceMembersMembership) Get() (v ListSourceMembersMembership, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListSourceMembersMembership) Or(d ListSourceMembersMembership) ListSourceMembersMembership {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -6894,9 +6981,18 @@ type Source struct {
 	// Null until known.
 	TotalWorks NilInt `json:"total_works"`
 	// Null until known.
-	EstRequests    NilInt       `json:"est_requests"`
-	MemberWorks    int          `json:"member_works"`
-	FetchedWorks   int          `json:"fetched_works"`
+	EstRequests NilInt `json:"est_requests"`
+	// Every work the source links.
+	MemberWorks int `json:"member_works"`
+	// Members fetched at least once, gone from AO3 or not.
+	FetchedWorks int `json:"fetched_works"`
+	// Members fetched at least once and still on AO3 (not deleted, hidden or restricted): what the source
+	// has of total_works.
+	MirroredWorks int `json:"mirrored_works"`
+	// Members gone from AO3, fetched or not, by status.
+	GoneWorks SourceGoneWorks `json:"gone_works"`
+	// Members finished rescans missed, not yet dropped (some may be gone too).
+	MissedWorks    int          `json:"missed_works"`
 	Backfill       OptBackfill  `json:"backfill"`
 	CreatedAt      OptTimestamp `json:"created_at"`
 	UpdatedAt      OptTimestamp `json:"updated_at"`
@@ -6976,6 +7072,21 @@ func (s *Source) GetMemberWorks() int {
 // GetFetchedWorks returns the value of FetchedWorks.
 func (s *Source) GetFetchedWorks() int {
 	return s.FetchedWorks
+}
+
+// GetMirroredWorks returns the value of MirroredWorks.
+func (s *Source) GetMirroredWorks() int {
+	return s.MirroredWorks
+}
+
+// GetGoneWorks returns the value of GoneWorks.
+func (s *Source) GetGoneWorks() SourceGoneWorks {
+	return s.GoneWorks
+}
+
+// GetMissedWorks returns the value of MissedWorks.
+func (s *Source) GetMissedWorks() int {
+	return s.MissedWorks
 }
 
 // GetBackfill returns the value of Backfill.
@@ -7086,6 +7197,21 @@ func (s *Source) SetMemberWorks(val int) {
 // SetFetchedWorks sets the value of FetchedWorks.
 func (s *Source) SetFetchedWorks(val int) {
 	s.FetchedWorks = val
+}
+
+// SetMirroredWorks sets the value of MirroredWorks.
+func (s *Source) SetMirroredWorks(val int) {
+	s.MirroredWorks = val
+}
+
+// SetGoneWorks sets the value of GoneWorks.
+func (s *Source) SetGoneWorks(val SourceGoneWorks) {
+	s.GoneWorks = val
+}
+
+// SetMissedWorks sets the value of MissedWorks.
+func (s *Source) SetMissedWorks(val int) {
+	s.MissedWorks = val
 }
 
 // SetBackfill sets the value of Backfill.
@@ -7474,6 +7600,43 @@ func (s *SourceFiltersItem) SetValues(val []string) {
 	s.Values = val
 }
 
+// Members gone from AO3, fetched or not, by status.
+type SourceGoneWorks struct {
+	Deleted    int `json:"deleted"`
+	Hidden     int `json:"hidden"`
+	Restricted int `json:"restricted"`
+}
+
+// GetDeleted returns the value of Deleted.
+func (s *SourceGoneWorks) GetDeleted() int {
+	return s.Deleted
+}
+
+// GetHidden returns the value of Hidden.
+func (s *SourceGoneWorks) GetHidden() int {
+	return s.Hidden
+}
+
+// GetRestricted returns the value of Restricted.
+func (s *SourceGoneWorks) GetRestricted() int {
+	return s.Restricted
+}
+
+// SetDeleted sets the value of Deleted.
+func (s *SourceGoneWorks) SetDeleted(val int) {
+	s.Deleted = val
+}
+
+// SetHidden sets the value of Hidden.
+func (s *SourceGoneWorks) SetHidden(val int) {
+	s.Hidden = val
+}
+
+// SetRestricted sets the value of Restricted.
+func (s *SourceGoneWorks) SetRestricted(val int) {
+	s.Restricted = val
+}
+
 type SourceKind string
 
 const (
@@ -7597,6 +7760,167 @@ func (s *SourceList) SetPerPage(val int) {
 // SetTotal sets the value of Total.
 func (s *SourceList) SetTotal(val int) {
 	s.Total = val
+}
+
+// Ref: #/components/schemas/SourceMember
+type SourceMember struct {
+	WorkID ID                 `json:"work_id"`
+	Status SourceMemberStatus `json:"status"`
+	// Finished rescans in a row that did not list the work.
+	MissedRescans int `json:"missed_rescans"`
+	// When a listing of the source last showed the work.
+	LastSeenAt Timestamp `json:"last_seen_at"`
+}
+
+// GetWorkID returns the value of WorkID.
+func (s *SourceMember) GetWorkID() ID {
+	return s.WorkID
+}
+
+// GetStatus returns the value of Status.
+func (s *SourceMember) GetStatus() SourceMemberStatus {
+	return s.Status
+}
+
+// GetMissedRescans returns the value of MissedRescans.
+func (s *SourceMember) GetMissedRescans() int {
+	return s.MissedRescans
+}
+
+// GetLastSeenAt returns the value of LastSeenAt.
+func (s *SourceMember) GetLastSeenAt() Timestamp {
+	return s.LastSeenAt
+}
+
+// SetWorkID sets the value of WorkID.
+func (s *SourceMember) SetWorkID(val ID) {
+	s.WorkID = val
+}
+
+// SetStatus sets the value of Status.
+func (s *SourceMember) SetStatus(val SourceMemberStatus) {
+	s.Status = val
+}
+
+// SetMissedRescans sets the value of MissedRescans.
+func (s *SourceMember) SetMissedRescans(val int) {
+	s.MissedRescans = val
+}
+
+// SetLastSeenAt sets the value of LastSeenAt.
+func (s *SourceMember) SetLastSeenAt(val Timestamp) {
+	s.LastSeenAt = val
+}
+
+// Ref: #/components/schemas/SourceMemberList
+type SourceMemberList struct {
+	Items   []SourceMember `json:"items"`
+	Page    int            `json:"page"`
+	PerPage int            `json:"per_page"`
+	// Matching memberships over all pages.
+	Total int `json:"total"`
+}
+
+// GetItems returns the value of Items.
+func (s *SourceMemberList) GetItems() []SourceMember {
+	return s.Items
+}
+
+// GetPage returns the value of Page.
+func (s *SourceMemberList) GetPage() int {
+	return s.Page
+}
+
+// GetPerPage returns the value of PerPage.
+func (s *SourceMemberList) GetPerPage() int {
+	return s.PerPage
+}
+
+// GetTotal returns the value of Total.
+func (s *SourceMemberList) GetTotal() int {
+	return s.Total
+}
+
+// SetItems sets the value of Items.
+func (s *SourceMemberList) SetItems(val []SourceMember) {
+	s.Items = val
+}
+
+// SetPage sets the value of Page.
+func (s *SourceMemberList) SetPage(val int) {
+	s.Page = val
+}
+
+// SetPerPage sets the value of PerPage.
+func (s *SourceMemberList) SetPerPage(val int) {
+	s.PerPage = val
+}
+
+// SetTotal sets the value of Total.
+func (s *SourceMemberList) SetTotal(val int) {
+	s.Total = val
+}
+
+type SourceMemberStatus string
+
+const (
+	SourceMemberStatusOk         SourceMemberStatus = "ok"
+	SourceMemberStatusDeleted    SourceMemberStatus = "deleted"
+	SourceMemberStatusHidden     SourceMemberStatus = "hidden"
+	SourceMemberStatusRestricted SourceMemberStatus = "restricted"
+	SourceMemberStatusUnrevealed SourceMemberStatus = "unrevealed"
+)
+
+// AllValues returns all SourceMemberStatus values.
+func (SourceMemberStatus) AllValues() []SourceMemberStatus {
+	return []SourceMemberStatus{
+		SourceMemberStatusOk,
+		SourceMemberStatusDeleted,
+		SourceMemberStatusHidden,
+		SourceMemberStatusRestricted,
+		SourceMemberStatusUnrevealed,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s SourceMemberStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case SourceMemberStatusOk:
+		return []byte(s), nil
+	case SourceMemberStatusDeleted:
+		return []byte(s), nil
+	case SourceMemberStatusHidden:
+		return []byte(s), nil
+	case SourceMemberStatusRestricted:
+		return []byte(s), nil
+	case SourceMemberStatusUnrevealed:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *SourceMemberStatus) UnmarshalText(data []byte) error {
+	switch SourceMemberStatus(data) {
+	case SourceMemberStatusOk:
+		*s = SourceMemberStatusOk
+		return nil
+	case SourceMemberStatusDeleted:
+		*s = SourceMemberStatusDeleted
+		return nil
+	case SourceMemberStatusHidden:
+		*s = SourceMemberStatusHidden
+		return nil
+	case SourceMemberStatusRestricted:
+		*s = SourceMemberStatusRestricted
+		return nil
+	case SourceMemberStatusUnrevealed:
+		*s = SourceMemberStatusUnrevealed
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Ref: #/components/schemas/SourceRefreshRequest

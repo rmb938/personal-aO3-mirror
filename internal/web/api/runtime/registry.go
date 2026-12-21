@@ -16,6 +16,7 @@ var responseTypes = []any{
 	dto.Version{},
 	dto.List[dto.Source]{},
 	dto.Source{},
+	dto.List[dto.SourceMember]{},
 	dto.SourceAdd{},
 	dto.SourceAddResult{},
 	dto.SourceAddQueued{},
