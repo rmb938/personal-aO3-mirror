@@ -78,8 +78,8 @@
 	{:else if job.kind === 'failed'}
 		<p class="error" role="alert">{job.text}</p>
 	{:else}
-		{@const j = job.job}
-		{@const error = jobErrorText(j.last_error_code, j.last_error_detail)}
+		{const j = $derived(job.job)}
+		{const error = $derived(jobErrorText(j.last_error_code, j.last_error_detail))}
 		<h1>Job {j.id}</h1>
 		<p class="muted">{jobKindLabels[j.kind]}, {jobTargetText(j)}</p>
 

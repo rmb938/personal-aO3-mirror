@@ -62,7 +62,7 @@
 		<p class="muted">No mirrored fandom names a medium yet.</p>
 	{:else}
 		{#each list.items as m (m.id)}
-			{@const all = resolve('/(app)/media/[id=id]', { id: m.id })}
+			{const all = $derived(resolve('/(app)/media/[id=id]', { id: m.id }))}
 			<section aria-labelledby="medium-{m.id}">
 				<h2 id="medium-{m.id}"><a href={all}>{m.name}</a></h2>
 				<ol aria-label="Most used {m.name} fandoms">
