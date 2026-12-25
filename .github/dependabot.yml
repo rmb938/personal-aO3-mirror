@@ -22,9 +22,11 @@ updates:
       npm-minor-and-patch:
         update-types: [minor, patch]
     ignore:
-      # `typescript` stays on 6.x on purpose: Kit, svelte-check and typescript-eslint need the
-      # old JS API, which TS 7 doesn't ship. TS 7 type-checks through `@typescript/native`
-      # (docs/part4-ui.md, "Build"). Remove this once those tools move to the 7.1 API.
+      # `typescript` stays on 6.x on purpose: typescript-eslint (8.77) still needs the old JS
+      # API (peer typescript <6.1; 7.1 support is typescript-eslint/typescript-eslint#13457).
+      # Kit and svelte-check accept 7.1 since TS 7.1.2 (2026-12-17). TS 7 type-checks through
+      # `@typescript/native` (docs/part4-ui.md, "Build"). Remove this once typescript-eslint
+      # accepts 7.1.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
       # @types/node's major follows Node's (web/scripts/node-version.test.js): the node-lts

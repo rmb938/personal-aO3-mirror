@@ -95,7 +95,9 @@ internal/web/ui/         the static handler, the UI's CSP, placeholder.html
   the Svelte files and type-checks everything with TS 7. Its transpiled copies under
   `.svelte-kit/.svelte-check` aren't removed when a component is deleted (a ghost keeps
   reporting errors), so `npm run check` clears that directory first. Drop `typescript@6` once
-  these tools move to the 7.1 API.
+  these tools move to the 7.1 API. As of 2026-12-25, TS 7.1.2 is out and Kit and svelte-check
+  accept it; typescript-eslint is the one left (peer `<6.1`,
+  typescript-eslint/typescript-eslint#13457).
 - **API client: orval** (replacing the planned openapi-typescript + openapi-fetch, which went
   into maintenance mode with no further updates, security fixes included, on 2026-09-19:
   openapi-ts/openapi-typescript#2874). Compared on 2026-11-25:
