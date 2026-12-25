@@ -84,7 +84,7 @@
 				{shown.page} of {shown.pages}{/if}
 		</p>
 		{#each shown.rows as { id, place } (id)}
-			{@const blurb = blurbs.get(id)}
+			{const blurb = $derived(blurbs.get(id))}
 			{#if blurb === undefined}
 				<p class="muted row" aria-live="polite">Loading…</p>
 			{:else if blurb === null}

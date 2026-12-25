@@ -364,7 +364,7 @@
 		Filters
 	</button>
 
-	<form id="{uid}-form" class:open aria-label="Sort and filter" onsubmit={submit}>
+	<form id="{uid}-form" class={{ open }} aria-label="Sort and filter" onsubmit={submit}>
 		<label class="field">
 			Sort by
 			<select value={shownSort} onchange={changeSort}>

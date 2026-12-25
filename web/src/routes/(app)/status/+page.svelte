@@ -79,9 +79,9 @@
 		<p class="error" role="alert">{state.text}</p>
 		<button type="button" onclick={load}>Try again</button>
 	{:else}
-		{@const s = state.status}
-		{@const d = s.daemon}
-		{@const p = d.pacer}
+		{const s = $derived(state.status)}
+		{const d = $derived(s.daemon)}
+		{const p = $derived(d.pacer)}
 		<section aria-labelledby="daemon">
 			<h2 id="daemon">Daemon</h2>
 			{#if d.heartbeat_at === undefined}
