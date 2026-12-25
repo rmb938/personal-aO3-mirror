@@ -115,6 +115,11 @@ internal/web/ui/         the static handler, the UI's CSP, placeholder.html
   `$app/tsconfig`, so the scripts run `svelte-kit sync` first. orval depends on esbuild, whose
   postinstall script only checks the platform binary npm already installed;
   `package.json` `allowScripts` denies it, so no install scripts run.
+- **htmlparser2 override.** postcss-html 2.0.1 (used by stylelint to read `.svelte` styles)
+  pins htmlparser2 ^9, whose domutils 3 has high-severity advisories fixed only in domutils 4.1
+  (GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr; failed our `npm audit` from 2026-12-23).
+  `package.json` `overrides` gives postcss-html htmlparser2 12, which upstream's test suite
+  passes (ota-meshi/postcss-html#176). Drop the override once a postcss-html release takes it.
 - **SvelteKit 3** takes its config as the argument to the `sveltekit()` Vite plugin (in
   `vite.config.ts`; there is no `svelte.config.js`), and `$lib` is gone: imports use `#lib/…`,
   a Node subpath import declared in `package.json`. The pattern maps paths as written, so the
