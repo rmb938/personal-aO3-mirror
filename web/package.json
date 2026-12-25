@@ -58,6 +58,11 @@
 		"vite": "8.4.4",
 		"vitest": "5.1.2"
 	},
+	"overrides": {
+		"postcss-html": {
+			"htmlparser2": "12.0.0"
+		}
+	},
 	"allowScripts": {
 		"esbuild": false
 	}
