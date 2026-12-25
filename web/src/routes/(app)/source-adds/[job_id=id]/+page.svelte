@@ -131,7 +131,7 @@
 	{:else if add.kind === 'failed'}
 		<p class="error" role="alert">{add.text}</p>
 	{:else}
-		{@const a = add.add}
+		{const a = $derived(add.add)}
 		<div aria-live="polite">
 			{#if a.state === 'queued' || a.state === 'running'}
 				<p>
@@ -159,8 +159,8 @@
 			{:else if a.state === 'cancelled'}
 				<p>This add was cancelled.</p>
 			{:else if a.result !== undefined}
-				{@const s = a.result.source}
-				{@const est = a.result.estimate}
+				{const s = $derived(a.result.source)}
+				{const est = $derived(a.result.estimate)}
 				<p>
 					Added <a href={resolve('/(app)/sources/[id=id]', { id: s.id })}>{sourceTitle(s)}</a>.
 				</p>

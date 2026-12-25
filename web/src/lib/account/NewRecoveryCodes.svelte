@@ -69,7 +69,7 @@
 			}}
 		/>
 	{:else}
-		<p class:warn={left <= 3}>
+		<p class={{ warn: left <= 3 }}>
 			You have {plural(left, 'unused code')} left.
 			{#if left <= 3}Make new ones before you run out.{/if}
 		</p>

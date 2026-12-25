@@ -106,8 +106,8 @@
 	{:else if source.kind === 'failed'}
 		<p class="error" role="alert">{source.text}</p>
 	{:else}
-		{@const s = source.value}
-		{@const backfill = backfillText(s.backfill)}
+		{const s = $derived(source.value)}
+		{const backfill = $derived(backfillText(s.backfill))}
 		<h1>{title}</h1>
 		<p class="muted">Source {s.id}</p>
 

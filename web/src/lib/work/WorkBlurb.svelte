@@ -64,7 +64,7 @@
 	{#if tags.length > 0}
 		<ul class="tags" aria-label="Tags">
 			{#each tags as t (t.id)}
-				<li class:warning={t.type === 'ArchiveWarning'} class:relationship={t.type === 'Relationship'}>
+				<li class={{ warning: t.type === 'ArchiveWarning', relationship: t.type === 'Relationship' }}>
 					<a class="tag-link" href={resolve('/(app)/tags/[id=id]', { id: t.id })}>{t.name}</a>
 				</li>
 			{/each}

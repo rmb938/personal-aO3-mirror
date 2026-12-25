@@ -149,7 +149,7 @@
 	{#if ids.length > 0}
 		<ul class="chips" aria-label={label}>
 			{#each ids as id (id)}
-				{@const name = chipName(id)}
+				{const name = $derived(chipName(id))}
 				<li>
 					<span>{name}</span>
 					<button
